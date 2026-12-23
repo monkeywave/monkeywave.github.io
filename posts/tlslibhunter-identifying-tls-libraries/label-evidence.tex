@@ -1,0 +1,21 @@
+\documentclass[tikz,border=0pt]{standalone}
+\input{figure-style}
+\begin{document}
+\begin{tikzpicture}
+  \groupbox{green}{labels}{0}{0}{4.4}{3.55}{fixed labels in a binary}
+  \slidebox{white box}{old}{.2}{.6}{4}{1.25}{TLS 1.2\\\sub{"master secret"}\\\sub{"key expansion"}}
+  \slidebox{white box}{new}{.2}{2.1}{4}{1.25}{TLS 1.3\\\sub{"c hs traffic"}\\\sub{"s ap traffic"}}
+  \groupbox{yellow}{kdf}{6.1}{0}{3.3}{3.55}{key derivation}
+  \slidebox{white box}{prf}{6.3}{.6}{2.9}{1.25}{PRF}
+  \slidebox{white box}{hkdf}{6.3}{2.1}{2.9}{1.25}{HKDF}
+  \draw[hot] (old) -- (prf); \draw[hot] (new) -- (hkdf);
+  \node[anchor=south] at (5.2,1.12) {evidence};
+  \node[anchor=south] at (5.2,2.62) {evidence};
+  % One joined arrow: both tools use the labels of both TLS versions.
+  \slidebox{blue}{hunter}{11.1}{.6}{4.9}{1.25}{TLSKeyHunter\\\sub{finds the function}\\\sub{in a binary}}
+  \slidebox{blue}{scan}{11.1}{2.1}{4.9}{1.25}{tlsLibHunter scan\\\sub{finds the library}\\\sub{in a process}}
+  \draw[draw=line,line width=.7pt] (kdf.east) -- (10.25,1.775);
+  \draw[flow] (10.25,1.775) |- (hunter.west); \draw[flow] (10.25,1.775) |- (scan.west);
+  \slidebox{red,dashed}{open}{0}{3.95}{16}{.7}{open question: which process opens the TLS connections?}
+\end{tikzpicture}
+\end{document}

@@ -1,0 +1,38 @@
+% Shared look of the figures in this post (palette and shapes of the slide deck).
+% Build a figure with: pdflatex <figure>.tex && pdftocairo -svg <figure>.pdf <figure>.svg
+\usepackage[T1]{fontenc}
+\usepackage[scale=.92]{sourcecodepro}
+\usetikzlibrary{arrows.meta,backgrounds}
+\definecolor{ink}{HTML}{13203C}
+\definecolor{muted}{HTML}{49515F}
+\definecolor{line}{HTML}{323232}
+\definecolor{canvas}{HTML}{FCFCFA}
+\definecolor{accent}{HTML}{D97A1E}
+\definecolor{greenF}{HTML}{D5E8D4}\definecolor{greenL}{HTML}{82B366}
+\definecolor{blueF}{HTML}{DAE8FC}\definecolor{blueL}{HTML}{6C8EBF}
+\definecolor{slateF}{HTML}{BAC8D3}\definecolor{slateL}{HTML}{23445D}
+\definecolor{orangeF}{HTML}{FFE6CC}\definecolor{orangeL}{HTML}{D79B00}
+\definecolor{yellowF}{HTML}{FFF2CC}\definecolor{yellowL}{HTML}{D6B656}
+\definecolor{redF}{HTML}{F8CECC}\definecolor{redL}{HTML}{B85450}
+\definecolor{purpleF}{HTML}{E1D5E7}\definecolor{purpleL}{HTML}{9673A6}
+\definecolor{greyF}{HTML}{F5F5F5}\definecolor{greyL}{HTML}{666666}
+\newcommand{\figfont}{\frenchspacing\ttfamily\fontsize{8.5}{10.8}\selectfont}
+\newcommand{\sub}[1]{\textcolor{muted}{#1}}
+\tikzset{
+  every picture/.style={y=-1cm,font=\figfont,text=ink,line width=.5pt,
+    background rectangle/.style={fill=canvas},inner frame sep=7pt,show background rectangle},
+  slide box/.style={anchor=north west,rounded corners=1.2pt,align=center,inner sep=0pt},
+  white box/.style={fill=white,draw=line},
+  green/.style={fill=greenF,draw=greenL}, blue/.style={fill=blueF,draw=blueL},
+  slate/.style={fill=slateF,draw=slateL}, orange/.style={fill=orangeF,draw=orangeL},
+  yellow/.style={fill=yellowF,draw=yellowL}, red/.style={fill=redF,draw=redL},
+  purple/.style={fill=purpleF,draw=purpleL}, grey/.style={fill=greyF,draw=greyL},
+  flow/.style={draw=line,line width=.7pt,-{Latex[length=1.7mm,width=1.4mm]}},
+  hot/.style={flow,draw=accent},
+}
+% \slidebox{style}{name}{x}{y}{width}{height}{text}; x and y give the top left corner.
+\newcommand{\slidebox}[7]{\node[slide box,#1,minimum width=#5cm,minimum height=#6cm] (#2) at ({#3},{#4}) {#7};}
+% \groupbox{style}{name}{x}{y}{width}{height}{title}
+\newcommand{\groupbox}[7]{\slidebox{#1}{#2}{#3}{#4}{#5}{#6}{}\node[anchor=north west,inner sep=0pt,font=\figfont\bfseries] at ({#3+.16},{#4+.14}) {#7};}
+% \badge{x}{y}{number}
+\newcommand{\badge}[3]{\node[circle,fill=black!92,text=white,inner sep=0pt,minimum size=.44cm,font=\sffamily\bfseries\fontsize{7.5}{8}\selectfont] at ({#1},{#2}) {#3};}
