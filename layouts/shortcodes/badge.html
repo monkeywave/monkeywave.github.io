@@ -1,0 +1,8 @@
+{{- /* Inline marker with the look of the figure markers.
+       {{< badge 1 >}} draws a black circle; {{< badge r1 box >}} draws a small white box. */ -}}
+{{- $label := .Get 0 -}}
+{{- $base := "display:inline-block;text-align:center;vertical-align:.1em;font-size:.72em;line-height:1.55em;" -}}
+{{- $circle := "min-width:1.55em;height:1.55em;border-radius:50%;background:#141414;color:#fff;font-family:ui-sans-serif,system-ui,sans-serif;font-weight:700;box-shadow:0 0 0 1px rgba(255,255,255,.6);" -}}
+{{- $box := "padding:0 .45em;border:1px solid #323232;border-radius:2px;background:#fff;color:#13203c;font-family:ui-monospace,Menlo,monospace;" -}}
+<span style="{{ printf "%s%s" $base (cond (eq (.Get 1) "box") $box $circle) | safeCSS }}">{{ $label }}</span>
+{{- /* no trailing newline */ -}}

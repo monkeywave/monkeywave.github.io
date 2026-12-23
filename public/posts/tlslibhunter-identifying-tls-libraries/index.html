@@ -1,0 +1,1061 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head><script src="/livereload.js?mindelay=10&amp;v=2&amp;port=1315&amp;path=livereload" data-no-instant defer></script>
+  <title>From Paper to Tool: Identifying TLS Libraries in Running Processes with tlsLibHunter :: Just a monkey working with bits and bytes - Example site for hugo-theme-tailwind</title>
+  
+  <meta http-equiv="content-type" content="text/html; charset=utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<meta
+  name="description"
+  content="Introduction Picture this: you&rsquo;re investigating a banking application on Android that&rsquo;s been flagged as suspicious. You&rsquo;ve captured its network traffic &ndash; pure gibberish, all TLS-encrypted. You fire up friTap to extract the session keys, but friTap needs to know which TLS library to hook. You check the loaded modules and find five .so files. Which ones contain TLS code? The app doesn&rsquo;t use the system&rsquo;s libssl.so &ndash; it bundles something custom. The binary is stripped, so there are no symbol names to search for. You&rsquo;re stuck at step zero.
+"
+/>
+<meta
+  name="keywords"
+  content="TLS, friTap, tlsLibHunter, BoringSSL, OpenSSL, Memory Forensics, SSLKEYLOGFILE, Frida"
+/>
+<meta name="robots" content="noodp" /><link rel="manifest" href="/manifest.json" /><meta property="og:url" content="http://localhost:1315/posts/tlslibhunter-identifying-tls-libraries/">
+  <meta property="og:site_name" content="Just a monkey working with bits and bytes">
+  <meta property="og:title" content="From Paper to Tool: Identifying TLS Libraries in Running Processes with tlsLibHunter">
+  <meta property="og:description" content="How tlsLibHunter uses SSLKEYLOGFILE string patterns to identify TLS libraries in running processes, complementing the TLSKeyHunter key-extraction framework from our FSI paper">
+  <meta property="og:locale" content="en">
+  <meta property="og:type" content="article">
+    <meta property="article:section" content="posts">
+    <meta property="article:published_time" content="2026-02-28T10:00:00+01:00">
+    <meta property="article:modified_time" content="2026-02-28T10:00:00+01:00">
+    <meta property="article:tag" content="TLS">
+    <meta property="article:tag" content="Security Research">
+    <meta property="article:tag" content="Dynamic Analysis">
+    <meta property="article:tag" content="FriTap">
+    <meta property="article:tag" content="TlsLibHunter">
+
+
+  <meta name="twitter:card" content="summary">
+  <meta name="twitter:title" content="From Paper to Tool: Identifying TLS Libraries in Running Processes with tlsLibHunter">
+  <meta name="twitter:description" content="How tlsLibHunter uses SSLKEYLOGFILE string patterns to identify TLS libraries in running processes, complementing the TLSKeyHunter key-extraction framework from our FSI paper">
+
+
+<link rel="canonical" href="http://localhost:1315/posts/tlslibhunter-identifying-tls-libraries/" />
+
+<link rel="shortcut icon" href="/favicon.ico" />
+<link rel="stylesheet" href="/css/index.8f693d48dc729527c8120b24967ad8d1ddcafa490159cb83e841651f124e8b56.css">
+
+
+
+
+
+
+
+
+
+  
+  
+
+</head>
+<body class="flex flex-col min-h-screen w-full bg-slate-50 dark:bg-gray-800">
+    
+<div class="fixed right-0 top-0 z-50 flex items-center justify-center bg-gray-200 p-2 text-sm uppercase text-black sm:bg-red-200 md:bg-yellow-200 lg:bg-green-200 xl:bg-blue-200 2xl:bg-pink-200">
+  <span class="block sm:hidden">all</span>
+  <span class="hidden sm:block md:hidden">sm</span>
+  <span class="hidden md:block lg:hidden">md</span>
+  <span class="hidden lg:block xl:hidden">lg</span>
+  <span class="hidden xl:block 2xl:hidden">xl</span>
+  <span class="hidden 2xl:block">2xl</span>
+</div>
+
+  <header class="flex flex-none justify-center z-10">
+    <div class="flex flex-row gap justify-between w-full max-w-4xl lg:max-w-5xl h-12 mt-3">
+  <div class="flex-none ml-2 md:ml-0">
+    <a href="/" class="">
+      <img class="h-12 w-12 rounded-full object-cover bg-gray-100" src="/logo.png" alt="logo">
+    </a>
+  </div>
+  <div class="flex-1"></div>
+  <div class="flex-none">
+    
+
+
+
+<nav class="h-full static">
+  <button id="navbar-menu-toggle" type="button" class="inline-flex items-center p-2 text-sm text-slate-800 dark:text-slate-200 rounded-lg md:hidden" aria-controls="navbar-menu" aria-expanded="false">
+    <span class="sr-only">Open main menu</span>
+    <i class="w-8 h-8">
+      <svg xmlns="http://www.w3.org/2000/svg" class="icon icon-tabler icon-tabler-menu-2" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round">
+  <path stroke="none" d="M0 0h24v24H0z" fill="none"/>
+  <path d="M4 6l16 0" />
+  <path d="M4 12l16 0" />
+  <path d="M4 18l16 0" />
+</svg>
+
+    </i>
+  </button>
+  <div class="absolute md:static top-16 left-0 right-0 z-50 hidden w-full md:block md:w-auto" id="navbar-menu">
+    <ul class="flex flex-col mx-2 md:mx-0 md:flex-row md:border-0 rounded-sm md:rounded-full px-3 text-base font-medium text-slate-800 dark:text-slate-200 shadow-lg bg-white dark:bg-gray-600 shadow-slate-800/5 dark:shadow-slate-200/5 ring-1 ring-slate-900/5 dark:ring-slate-100/5">
+    
+        <li id="post" class="">
+          <a class="block px-3 py-3 hover:text-emerald-600 text-emerald-600"
+            href="/posts/" title="Post">Post</a>
+        </li>
+      
+    
+        <li id="about" class="">
+          <a class="block px-3 py-3 hover:text-emerald-600"
+            href="/about/" title="About">About</a>
+        </li>
+      
+    
+    </ul>
+  </div>
+</nav>
+
+
+  </div>
+  
+  <div class="flex-none mx-1"></div>
+  
+  <div class="flex-none md:hidden">
+    <a href=/search/ class="inline-flex items-center p-2 text-sm text-slate-800 dark:text-slate-200 rounded-lg" aria-controls="navbar-menu" aria-expanded="false">
+      <span class="sr-only">Search</span>
+      <i class="w-8 h-8">
+        <svg xmlns="http://www.w3.org/2000/svg" class="icon icon-tabler icon-tabler-search" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <path stroke="none" d="M0 0h24v24H0z" fill="none" />
+    <path d="M10 10m-7 0a7 7 0 1 0 14 0a7 7 0 1 0 -14 0" />
+    <path d="M21 21l-6 -6" />
+</svg>
+
+      </i>
+    </a>
+  </div>
+  <div class="darkmode-toggle flex flex-none mr-2 md:mr-0">
+    <label for="darkmode-toggle" class="flex items-center px-3 cursor-pointer rounded-full bg-gray-100 dark:bg-gray-600" title="Toggle dark mode">
+      <input name="darkmode-toggle" id="darkmode-toggle" type="checkbox" class="sr-only peer" aria-label="Toggle dark mode">
+      <div class="group flex flex-row gap-1 justify-center h-8 px-1 rounded-full bg-white dark:bg-gray-700">
+        <i class="h-6 w-6 flex-none rounded-full bg-yellow-400 place-self-center peer-checked:group-[]:invisible">
+          <svg xmlns="http://www.w3.org/2000/svg" class="icon icon-tabler icon-tabler-brightness-down" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round">
+   <path stroke="none" d="M0 0h24v24H0z" fill="none"></path>
+   <path d="M12 12m-3 0a3 3 0 1 0 6 0a3 3 0 1 0 -6 0"></path>
+   <path d="M12 5l0 .01"></path>
+   <path d="M17 7l0 .01"></path>
+   <path d="M19 12l0 .01"></path>
+   <path d="M17 17l0 .01"></path>
+   <path d="M12 19l0 .01"></path>
+   <path d="M7 17l0 .01"></path>
+   <path d="M5 12l0 .01"></path>
+   <path d="M7 7l0 .01"></path>
+</svg>
+
+        </i>
+        <i class="h-6 w-6 flex-none rounded-full place-self-center invisible peer-checked:group-[]:visible">
+          <svg xmlns="http://www.w3.org/2000/svg" class="icon icon-tabler icon-tabler-moon-stars" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round">
+   <path stroke="none" d="M0 0h24v24H0z" fill="none"></path>
+   <path d="M12 3c.132 0 .263 0 .393 0a7.5 7.5 0 0 0 7.92 12.446a9 9 0 1 1 -8.313 -12.454z"></path>
+   <path d="M17 4a2 2 0 0 0 2 2a2 2 0 0 0 -2 2a2 2 0 0 0 -2 -2a2 2 0 0 0 2 -2"></path>
+   <path d="M19 11h2m-1 -1v2"></path>
+</svg>
+
+        </i>
+      </div>
+    </label>
+  </div>
+</div>
+
+  </header>
+  <main class="flex flex-auto justify-center">
+    
+<div id="progress" class="fixed top-0 left-0 w-full h-1 bg-blue-500"></div>
+<div class="w-full max-w-4xl lg:max-w-5xl">
+  <div class="flex flex-col mt-6 mx-2 md:mx-0 rounded-lg overflow-hidden shadow-md bg-white dark:bg-gray-700">
+    <div>
+      <a href="/posts/tlslibhunter-identifying-tls-libraries/">
+        
+      </a>
+    </div>
+    <div class="flex flex-col gap-y-3 p-6">
+      <h1 class="text-4xl font-semibold text-slate-800 dark:text-slate-100">
+        <a href="/posts/tlslibhunter-identifying-tls-libraries/">From Paper to Tool: Identifying TLS Libraries in Running Processes with tlsLibHunter</a>
+      </h1>
+
+      
+      <h2 class="my-4 text-large text-slate-600 dark:text-slate-300">
+        How tlsLibHunter uses SSLKEYLOGFILE string patterns to identify TLS libraries in running processes, complementing the TLSKeyHunter key-extraction framework from our FSI paper
+      </h2>
+      
+      
+  <ul class="flex flex-row flex-wrap text-slate-500 dark:text-slate-300">
+    
+    
+      
+      <li>
+        <a href="/tags/tls/"
+          class="flex flex-row text-sm mr-2 py-1">
+          <i class="h-5 w-5 flex-none">
+            <svg xmlns="http://www.w3.org/2000/svg" class="icon icon-tabler icon-tabler-hash" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round">
+   <path stroke="none" d="M0 0h24v24H0z" fill="none"></path>
+   <path d="M5 9l14 0"></path>
+   <path d="M5 15l14 0"></path>
+   <path d="M11 4l-4 16"></path>
+   <path d="M17 4l-4 16"></path>
+</svg>
+
+          </i>
+          <span class="ml-0">TLS</span>
+        </a>
+      </li>
+      
+      <li>
+        <a href="/tags/security-research/"
+          class="flex flex-row text-sm mr-2 py-1">
+          <i class="h-5 w-5 flex-none">
+            <svg xmlns="http://www.w3.org/2000/svg" class="icon icon-tabler icon-tabler-hash" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round">
+   <path stroke="none" d="M0 0h24v24H0z" fill="none"></path>
+   <path d="M5 9l14 0"></path>
+   <path d="M5 15l14 0"></path>
+   <path d="M11 4l-4 16"></path>
+   <path d="M17 4l-4 16"></path>
+</svg>
+
+          </i>
+          <span class="ml-0">Security Research</span>
+        </a>
+      </li>
+      
+      <li>
+        <a href="/tags/dynamic-analysis/"
+          class="flex flex-row text-sm mr-2 py-1">
+          <i class="h-5 w-5 flex-none">
+            <svg xmlns="http://www.w3.org/2000/svg" class="icon icon-tabler icon-tabler-hash" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round">
+   <path stroke="none" d="M0 0h24v24H0z" fill="none"></path>
+   <path d="M5 9l14 0"></path>
+   <path d="M5 15l14 0"></path>
+   <path d="M11 4l-4 16"></path>
+   <path d="M17 4l-4 16"></path>
+</svg>
+
+          </i>
+          <span class="ml-0">Dynamic Analysis</span>
+        </a>
+      </li>
+      
+      <li>
+        <a href="/tags/fritap/"
+          class="flex flex-row text-sm mr-2 py-1">
+          <i class="h-5 w-5 flex-none">
+            <svg xmlns="http://www.w3.org/2000/svg" class="icon icon-tabler icon-tabler-hash" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round">
+   <path stroke="none" d="M0 0h24v24H0z" fill="none"></path>
+   <path d="M5 9l14 0"></path>
+   <path d="M5 15l14 0"></path>
+   <path d="M11 4l-4 16"></path>
+   <path d="M17 4l-4 16"></path>
+</svg>
+
+          </i>
+          <span class="ml-0">FriTap</span>
+        </a>
+      </li>
+      
+      <li>
+        <a href="/tags/tlslibhunter/"
+          class="flex flex-row text-sm mr-2 py-1">
+          <i class="h-5 w-5 flex-none">
+            <svg xmlns="http://www.w3.org/2000/svg" class="icon icon-tabler icon-tabler-hash" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round">
+   <path stroke="none" d="M0 0h24v24H0z" fill="none"></path>
+   <path d="M5 9l14 0"></path>
+   <path d="M5 15l14 0"></path>
+   <path d="M11 4l-4 16"></path>
+   <path d="M17 4l-4 16"></path>
+</svg>
+
+          </i>
+          <span class="ml-0">TlsLibHunter</span>
+        </a>
+      </li>
+      
+    
+  </ul>
+
+
+
+      <div class="flex flex-col gap-y-1 md:flex-row md:gap-y-0 md:gap-x-4 text-slate-500 dark:text-slate-300">
+  
+  
+  <div class="flex flex-row text-base gap-x-1">
+    <i class="h-6 w-6 flex-none">
+      <svg xmlns="http://www.w3.org/2000/svg" class="icon icon-tabler icon-tabler-calendar" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round">
+   <path stroke="none" d="M0 0h24v24H0z" fill="none"></path>
+   <path d="M4 7a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2v-12z"></path>
+   <path d="M16 3v4"></path>
+   <path d="M8 3v4"></path>
+   <path d="M4 11h16"></path>
+   <path d="M11 15h1"></path>
+   <path d="M12 15v3"></path>
+</svg>
+
+    </i>
+    <time datetime="2026-02-28T10:00:00&#43;01:00">
+      2026-02-28
+    </time>
+  </div>
+
+  <div class="flex flex-row text-base gap-x-1">
+    <i class="h-6 w-6 flex-none">
+      <svg xmlns="http://www.w3.org/2000/svg" class="icon icon-tabler icon-tabler-hourglass-high" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round">
+   <path stroke="none" d="M0 0h24v24H0z" fill="none"></path>
+   <path d="M6.5 7h11"></path>
+   <path d="M6 20v-2a6 6 0 1 1 12 0v2a1 1 0 0 1 -1 1h-10a1 1 0 0 1 -1 -1z"></path>
+   <path d="M6 4v2a6 6 0 1 0 12 0v-2a1 1 0 0 0 -1 -1h-10a1 1 0 0 0 -1 1z"></path>
+</svg>
+
+    </i>
+    <span>
+      22 minutes to read
+    </span>
+  </div>
+</div>
+
+      
+
+      
+        
+        <section class="prose prose-slate dark:prose-invert w-full max-w-4xl lg:max-w-5xl mt-6">
+          <h2>Table of Contents</h2>
+          <aside><nav id="TableOfContents">
+  <ul>
+    <li><a href="#introduction">Introduction</a></li>
+    <li><a href="#the-tool-ecosystem">The Tool Ecosystem</a></li>
+    <li><a href="#prerequisites">Prerequisites</a></li>
+    <li><a href="#the-detection-approach-sslkeylogfile-strings-as-tls-indicators">The Detection Approach: SSLKEYLOGFILE Strings as TLS Indicators</a>
+      <ul>
+        <li><a href="#lessons-learned">Lessons Learned</a></li>
+      </ul>
+    </li>
+    <li><a href="#the-detection-pipeline">The Detection Pipeline</a>
+      <ul>
+        <li><a href="#step-1-module-enumeration-and-filtering">Step 1: Module Enumeration and Filtering</a></li>
+        <li><a href="#step-2-pattern-scanning">Step 2: Pattern Scanning</a></li>
+        <li><a href="#step-3-evidence-collection--exports-and-fingerprints">Step 3: Evidence Collection &ndash; Exports and Fingerprints</a></li>
+        <li><a href="#step-4-priority-based-identification">Step 4: Priority-Based Identification</a></li>
+      </ul>
+    </li>
+    <li><a href="#cross-platform-intelligence">Cross-Platform Intelligence</a>
+      <ul>
+        <li><a href="#system-vs-app-classification">System vs. App Classification</a></li>
+        <li><a href="#lessons-learned-1">Lessons Learned</a></li>
+      </ul>
+    </li>
+    <li><a href="#practical-usage">Practical Usage</a>
+      <ul>
+        <li><a href="#a-desktop-scan">A Desktop Scan</a></li>
+        <li><a href="#targeting-android">Targeting Android</a></li>
+        <li><a href="#example-output">Example Output</a></li>
+        <li><a href="#spawn-mode">Spawn Mode</a></li>
+        <li><a href="#output-formats">Output Formats</a></li>
+        <li><a href="#python-api">Python API</a></li>
+      </ul>
+    </li>
+    <li><a href="#library-extraction">Library Extraction</a>
+      <ul>
+        <li><a href="#extraction-strategy-cascade">Extraction Strategy Cascade</a></li>
+        <li><a href="#memory-dump-as-universal-fallback">Memory Dump as Universal Fallback</a></li>
+        <li><a href="#running-extraction">Running Extraction</a></li>
+      </ul>
+    </li>
+    <li><a href="#integration-with-the-fritap-ecosystem">Integration with the friTap Ecosystem</a>
+      <ul>
+        <li><a href="#step-1-identify-tls-libraries">Step 1: Identify TLS Libraries</a></li>
+        <li><a href="#step-2-extract-libraries-for-analysis">Step 2: Extract Libraries for Analysis</a></li>
+        <li><a href="#step-3-generate-byte-patterns-if-needed">Step 3: Generate Byte Patterns (if needed)</a></li>
+        <li><a href="#step-4-hook-and-extract-keys">Step 4: Hook and Extract Keys</a></li>
+        <li><a href="#when-to-skip-steps">When to Skip Steps</a></li>
+      </ul>
+    </li>
+    <li><a href="#supported-tls-libraries">Supported TLS Libraries</a></li>
+    <li><a href="#troubleshooting">Troubleshooting</a></li>
+    <li><a href="#security-considerations">Security Considerations</a></li>
+    <li><a href="#conclusion">Conclusion</a></li>
+    <li><a href="#resources">Resources</a></li>
+  </ul>
+</nav></aside>
+        </section>
+        
+      
+
+      <article class="mt-6 w-full max-w-4xl lg:max-w-5xl prose prose-slate dark:prose-invert prose-quoteless post-content">
+        <h2 id="introduction">Introduction</h2>
+<p>Picture this: you&rsquo;re investigating a banking application on Android that&rsquo;s been flagged as suspicious. You&rsquo;ve captured its network traffic &ndash; pure gibberish, all TLS-encrypted. You fire up <a href="https://github.com/fkie-cad/friTap/" target="_blank" rel="noopener">friTap</a>
+ to extract the session keys, but friTap needs to know <em>which TLS library to hook</em>. You check the loaded modules and find five <code>.so</code> files. Which ones contain TLS code? The app doesn&rsquo;t use the system&rsquo;s <code>libssl.so</code> &ndash; it bundles something custom. The binary is stripped, so there are no symbol names to search for. You&rsquo;re stuck at step zero.</p>
+<p>This was the exact frustration that motivated the reconnaissance piece of our research. Before you can extract keys (friTap) or analyze stripped binaries (<a href="https://github.com/monkeywave/BoringSecretHunter" target="_blank" rel="noopener">BoringSecretHunter</a>
+), you need to answer a deceptively simple question: <em>which TLS libraries are present in this process?</em></p>
+<p>The question turns out to be harder than it sounds. A modern application might load multiple native libraries, several of which could contain independent TLS functionality. The system&rsquo;s <code>libssl.so</code> could be OpenSSL on one platform, BoringSSL on another, and LibreSSL on a third. And on Android, libraries loaded directly from inside APKs can be invisible to standard enumeration APIs.</p>
+<p>In our paper <a href="https://doi.org/10.1016/j.fsidi.2025.301975" target="_blank" rel="noopener">&ldquo;All your TLS keys are belong to Us: A novel approach to live memory forensic key extraction&rdquo;</a>
+ (published in FSI: Digital Investigation, 2025), we introduced <strong>TLSKeyHunter</strong>, a static analysis framework for automated TLS key extraction. TLSKeyHunter uses TLS standard key-schedule labels &ndash; strings like <code>&quot;master secret&quot;</code> and <code>&quot;key expansion&quot;</code> (from RFC 5246) or <code>&quot;c hs traffic&quot;</code> and <code>&quot;s ap traffic&quot;</code> (from RFC 8446) &ndash; to locate key derivation functions (PRF in TLS 1.2, HKDF in TLS 1.3) via data flow analysis, and then extracts Key-Derivation Fingerprints that enable runtime hooking for live memory forensic key extraction.</p>
+<p><a href="https://github.com/monkeywave/tlsLibHunter" target="_blank" rel="noopener">tlsLibHunter</a>
+ complements TLSKeyHunter by adding a reconnaissance phase that addresses a prerequisite challenge: before you can analyze a binary or extract keys, you need to know which TLS libraries are present. Building on our work on string-based binary analysis, tlsLibHunter uses a related but distinct set of strings &ndash; <strong>SSLKEYLOGFILE-format labels</strong> (<code>CLIENT_RANDOM</code>, <code>CLIENT_HANDSHAKE_TRAFFIC_SECRET</code>, etc., from the <a href="https://www.ietf.org/archive/id/draft-thomson-tls-keylogfile-00.html" target="_blank" rel="noopener">IETF keylog format draft</a>
+) &ndash; to identify TLS implementations in running processes. These are different strings serving a different purpose: TLSKeyHunter&rsquo;s key-schedule labels identify KDF functions for key extraction, while tlsLibHunter&rsquo;s SSLKEYLOGFILE labels identify which TLS libraries are loaded.</p>
+<p>As a practical, cross-platform reconnaissance tool, tlsLibHunter identifies TLS libraries in running processes across Android, iOS, Windows, Linux, and macOS &ndash; detecting 17 TLS implementations including OpenSSL, BoringSSL, LibreSSL, GnuTLS, wolfSSL, mbedTLS, NSS, SChannel, SecureTransport, Rustls, s2n-tls, BearSSL, Botan, MatrixSSL, picotls, AWS-LC, and Go&rsquo;s crypto/tls. Beyond identification, it can extract detected libraries for offline analysis. Think of it as the reconnaissance step that makes everything else possible.</p>
+<h2 id="the-tool-ecosystem">The Tool Ecosystem</h2>
+<p>Before diving into the methodology, let&rsquo;s situate tlsLibHunter within the broader tool ecosystem we&rsquo;ve been building:</p>
+<p><strong><a href="https://frida.re/" target="_blank" rel="noopener">Frida</a>
+</strong> is the dynamic instrumentation framework that serves as the foundation. It provides the ability to inject JavaScript into running processes and scan their memory &ndash; everything else builds on top of this.</p>
+<p><strong><a href="https://doi.org/10.1016/j.fsidi.2025.301975" target="_blank" rel="noopener">TLSKeyHunter</a>
+</strong> is the static analysis framework introduced in our paper. It uses TLS key-schedule labels to identify key derivation functions (PRF/HKDF) via data flow analysis and extracts Key-Derivation Fingerprints for automated runtime hooking.</p>
+<p><strong><a href="https://github.com/monkeywave/tlsLibHunter" target="_blank" rel="noopener">tlsLibHunter</a>
+</strong> is the reconnaissance tool. It answers the question &ldquo;which TLS libraries are present in this process?&rdquo; and can extract them for further analysis.</p>
+<p><strong><a href="https://github.com/monkeywave/BoringSecretHunter" target="_blank" rel="noopener">BoringSecretHunter</a>
+</strong> is the binary analysis tool. Given a stripped TLS library, it uses Ghidra to extract byte patterns for key-logging functions like <code>ssl_log_secret()</code>. For background on how this works, see the <a href="http://localhost:1315/posts/boringsecrethunter-hooking-boringssl-on-android/">previous blog post</a>
+.</p>
+<p><strong><a href="https://github.com/fkie-cad/friTap/" target="_blank" rel="noopener">friTap</a>
+</strong> is the TLS key extraction tool that hooks into TLS libraries at runtime to intercept session keys.</p>
+<p>The typical workflow follows a clear pipeline:</p>
+<pre tabindex="0"><code>tlsLibHunter (identify) -&gt; BoringSecretHunter (analyze) -&gt; friTap (hook &amp; extract)
+</code></pre><p>tlsLibHunter answers <em>what</em> is there, BoringSecretHunter figures out <em>how</em> to hook it, and friTap performs the actual key extraction. In practice, you can often skip BoringSecretHunter entirely &ndash; system libraries with symbols don&rsquo;t need pattern extraction, and friTap ships with built-in patterns for common targets like Chromium and Flutter.</p>
+<h2 id="prerequisites">Prerequisites</h2>
+<p>Install via pip (<code>pip install tlsLibHunter</code>), which requires Python 3.8+ and pulls in Frida automatically. For mobile targets, you need a rooted Android device (with ADB) or jailbroken iOS device running frida-server.</p>
+<h2 id="the-detection-approach-sslkeylogfile-strings-as-tls-indicators">The Detection Approach: SSLKEYLOGFILE Strings as TLS Indicators</h2>
+<p>tlsLibHunter&rsquo;s detection approach builds on our work on string-based binary analysis, but uses a different set of strings for a different purpose. Where TLSKeyHunter searches for TLS key-schedule labels (like <code>&quot;master secret&quot;</code> or <code>&quot;c hs traffic&quot;</code>) to locate key derivation functions, tlsLibHunter searches for SSLKEYLOGFILE-format labels to identify which TLS libraries are loaded in a process.</p>
+<p>Every major TLS implementation supports the <a href="https://www.ietf.org/archive/id/draft-thomson-tls-keylogfile-00.html" target="_blank" rel="noopener">SSLKEYLOGFILE mechanism</a>
+ &ndash; a standardized format for exporting TLS session keys that tools like Wireshark use for decryption. To implement this mechanism, TLS libraries embed specific string labels into their binaries. These strings serve as prefixes when logging key material, and they&rsquo;re present regardless of whether the logging feature is actually enabled at runtime.</p>
+<p>tlsLibHunter scans process memory for these 9 specific string patterns:</p>
+<table>
+  <thead>
+      <tr>
+          <th>Pattern</th>
+          <th>TLS Version</th>
+          <th>Purpose</th>
+      </tr>
+  </thead>
+  <tbody>
+      <tr>
+          <td><code>CLIENT_RANDOM</code></td>
+          <td>TLS 1.2</td>
+          <td>Session identifier for master secret logging</td>
+      </tr>
+      <tr>
+          <td><code>SERVER_HANDSHAKE_TRAFFIC_SECRET</code></td>
+          <td>TLS 1.3</td>
+          <td>Server handshake encryption key</td>
+      </tr>
+      <tr>
+          <td><code>CLIENT_HANDSHAKE_TRAFFIC_SECRET</code></td>
+          <td>TLS 1.3</td>
+          <td>Client handshake encryption key</td>
+      </tr>
+      <tr>
+          <td><code>SERVER_TRAFFIC_SECRET_0</code></td>
+          <td>TLS 1.3</td>
+          <td>Server application data key</td>
+      </tr>
+      <tr>
+          <td><code>CLIENT_TRAFFIC_SECRET_0</code></td>
+          <td>TLS 1.3</td>
+          <td>Client application data key</td>
+      </tr>
+      <tr>
+          <td><code>EXPORTER_SECRET</code></td>
+          <td>TLS 1.3</td>
+          <td>Key derivation for certain protocols</td>
+      </tr>
+      <tr>
+          <td><code>EARLY_EXPORTER_SECRET</code></td>
+          <td>TLS 1.3</td>
+          <td>Early data exporter key</td>
+      </tr>
+      <tr>
+          <td><code>CLIENT_EARLY_TRAFFIC_SECRET</code></td>
+          <td>TLS 1.3</td>
+          <td>0-RTT early data key</td>
+      </tr>
+      <tr>
+          <td><code>SSLKEYLOGFILE</code></td>
+          <td>All</td>
+          <td>Environment variable name itself</td>
+      </tr>
+  </tbody>
+</table>
+<p>These patterns are defined in <code>tls_indicators.py</code> and correspond directly to the labels specified in the IETF keylog format draft. To illustrate why these strings exist in every TLS library, consider how BoringSSL&rsquo;s <a href="https://github.com/google/boringssl/blob/main/ssl/ssl_lib.cc#L180" target="_blank" rel="noopener"><code>ssl_log_secret()</code></a>
+ function is invoked during a TLS 1.3 handshake. From <a href="https://github.com/google/boringssl/blob/db638238d29708a20b991af3b2488e45a8bbcf71/ssl/tls13_enc.cc#L380" target="_blank" rel="noopener"><code>tls13_enc.cc</code></a>
+:</p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-c" data-lang="c"><span class="line"><span class="cl"><span class="c1">// From BoringSSL tls13_enc.cc (simplified)
+</span></span></span><span class="line"><span class="cl"><span class="kt">bool</span> <span class="nf">tls13_derive_handshake_secrets</span><span class="p">(</span><span class="n">SSL_HANDSHAKE</span> <span class="o">*</span><span class="n">hs</span><span class="p">)</span> <span class="p">{</span>
+</span></span><span class="line"><span class="cl">  <span class="n">SSL</span> <span class="o">*</span><span class="k">const</span> <span class="n">ssl</span> <span class="o">=</span> <span class="n">hs</span><span class="o">-&gt;</span><span class="n">ssl</span><span class="p">;</span>
+</span></span><span class="line"><span class="cl">  <span class="c1">// ...
+</span></span></span><span class="line"><span class="cl">  <span class="k">if</span> <span class="p">(</span><span class="o">!</span><span class="nf">ssl_log_secret</span><span class="p">(</span><span class="n">ssl</span><span class="p">,</span> <span class="s">&#34;CLIENT_HANDSHAKE_TRAFFIC_SECRET&#34;</span><span class="p">,</span>
+</span></span><span class="line"><span class="cl">                      <span class="n">hs</span><span class="o">-&gt;</span><span class="n">client_handshake_secret</span><span class="p">)</span> <span class="o">||</span>
+</span></span><span class="line"><span class="cl">      <span class="o">!</span><span class="nf">ssl_log_secret</span><span class="p">(</span><span class="n">ssl</span><span class="p">,</span> <span class="s">&#34;SERVER_HANDSHAKE_TRAFFIC_SECRET&#34;</span><span class="p">,</span>
+</span></span><span class="line"><span class="cl">                      <span class="n">hs</span><span class="o">-&gt;</span><span class="n">server_handshake_secret</span><span class="p">))</span> <span class="p">{</span>
+</span></span><span class="line"><span class="cl">    <span class="k">return</span> <span class="nb">false</span><span class="p">;</span>
+</span></span><span class="line"><span class="cl">  <span class="p">}</span>
+</span></span><span class="line"><span class="cl">  <span class="k">return</span> <span class="nb">true</span><span class="p">;</span>
+</span></span><span class="line"><span class="cl"><span class="p">}</span>
+</span></span></code></pre></div><p>The string literals <code>&quot;CLIENT_HANDSHAKE_TRAFFIC_SECRET&quot;</code> and <code>&quot;SERVER_HANDSHAKE_TRAFFIC_SECRET&quot;</code> are compiled into the binary&rsquo;s <code>.rodata</code> (read-only data) section. This is a fundamentally different ELF section from <code>.symtab</code> (the symbol table) and <code>.debug_*</code> sections. When a binary is &ldquo;stripped,&rdquo; the linker removes <code>.symtab</code> and debug sections to reduce size, but <code>.rodata</code> is preserved because it contains <strong>data the program needs at runtime</strong> &ndash; string literals, constants, and lookup tables. Stripping removes <em>metadata about code</em> (function names, debug info), but never <em>data used by code</em>.</p>
+<p>This distinction is what makes our approach universally applicable: every TLS implementation that supports keylogging &ndash; OpenSSL, BoringSSL, LibreSSL, GnuTLS, wolfSSL, mbedTLS, Rustls, and more &ndash; must embed these label strings in <code>.rodata</code> for the logging code to reference them. Even in the most aggressively stripped binary, these strings survive.</p>
+<h3 id="lessons-learned">Lessons Learned</h3>
+<p>When we developed tlsLibHunter, we expected that some TLS libraries might use their own proprietary key export formats. We were wrong. The IETF keylog format has become a de facto standard that every major TLS implementation has adopted &ndash; across completely different codebases written in C, C++, Rust, and Go. This universality is what transforms a simple string scan into a reliable detection mechanism. We also discovered that some libraries contain additional indicator strings beyond the standard labels: wolfSSL embeds <code>&quot;LIBWOLFSSL_VERSION_STRING&quot;</code>, MatrixSSL includes <code>&quot;YNYYYNNNNYYNY&quot;</code> (a feature capability string), and Go&rsquo;s crypto/tls has <code>&quot;crypto/tls&quot;</code>. These library-specific strings became the basis for the fingerprint detection stage we&rsquo;ll discuss shortly.</p>
+<h2 id="the-detection-pipeline">The Detection Pipeline</h2>
+<p>tlsLibHunter&rsquo;s detection follows a multi-stage pipeline. An important distinction to understand upfront: the <strong>scan execution order</strong> (what runs when) differs from the <strong>identification priority</strong> (how the final library type is determined). The scan collects evidence from multiple sources, and then a priority-based classifier makes the final call.</p>
+<p>Let&rsquo;s walk through each stage.</p>
+<h3 id="step-1-module-enumeration-and-filtering">Step 1: Module Enumeration and Filtering</h3>
+<p>The scan begins by enumerating all loaded modules (shared libraries / DLLs) in the target process using Frida&rsquo;s <code>Process.enumerateModules()</code> API. This returns every <code>.so</code>, <code>.dll</code>, <code>.dylib</code>, or framework loaded into the process address space.</p>
+<p>Not every module is worth scanning, though. Searching for TLS strings in <code>libc.so</code> or <code>kernel32.dll</code> would waste time. The classifier applies a filter, skipping modules that are definitively not TLS libraries:</p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-python" data-lang="python"><span class="line"><span class="cl"><span class="c1"># From classifier.py - modules that are never TLS libraries</span>
+</span></span><span class="line"><span class="cl"><span class="n">skip_names</span> <span class="o">=</span> <span class="p">{</span>
+</span></span><span class="line"><span class="cl">    <span class="s2">&#34;libc.so&#34;</span><span class="p">,</span> <span class="s2">&#34;libm.so&#34;</span><span class="p">,</span> <span class="s2">&#34;libdl.so&#34;</span><span class="p">,</span> <span class="s2">&#34;libart.so&#34;</span><span class="p">,</span>
+</span></span><span class="line"><span class="cl">    <span class="s2">&#34;liblog.so&#34;</span><span class="p">,</span> <span class="s2">&#34;libz.so&#34;</span><span class="p">,</span> <span class="s2">&#34;libstdc++.so&#34;</span><span class="p">,</span>
+</span></span><span class="line"><span class="cl">    <span class="s2">&#34;ntdll.dll&#34;</span><span class="p">,</span> <span class="s2">&#34;kernel32.dll&#34;</span><span class="p">,</span> <span class="s2">&#34;kernelbase.dll&#34;</span><span class="p">,</span>
+</span></span><span class="line"><span class="cl">    <span class="s2">&#34;user32.dll&#34;</span><span class="p">,</span> <span class="s2">&#34;gdi32.dll&#34;</span><span class="p">,</span> <span class="s2">&#34;advapi32.dll&#34;</span><span class="p">,</span>
+</span></span><span class="line"><span class="cl"><span class="p">}</span>
+</span></span></code></pre></div><p>On Android, the filter also skips ART runtime files (<code>.odex</code>, <code>.oat</code>, <code>.vdex</code>, <code>.art</code>) which are Dalvik/ART bytecode files that never contain native TLS implementations. In our testing, this filtering typically reduced the number of modules to scan by 60-80%, significantly speeding up the overall scan.</p>
+<h3 id="step-2-pattern-scanning">Step 2: Pattern Scanning</h3>
+<p>For each candidate module, tlsLibHunter scans its memory ranges for SSLKEYLOGFILE strings using Frida&rsquo;s <code>Memory.scanSync()</code>. The scan enumerates the module&rsquo;s readable memory regions and searches each one for the hex-encoded TLS string patterns:</p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-javascript" data-lang="javascript"><span class="line"><span class="cl"><span class="c1">// From scanner_agent.js (simplified; actual code includes error
+</span></span></span><span class="line"><span class="cl"><span class="c1">// handling per range and breaks after the first hit)
+</span></span></span><span class="line"><span class="cl"><span class="nx">scanModule</span><span class="o">:</span> <span class="kd">function</span><span class="p">(</span><span class="nx">moduleName</span><span class="p">,</span> <span class="nx">hexPatterns</span><span class="p">)</span> <span class="p">{</span>
+</span></span><span class="line"><span class="cl">    <span class="kd">var</span> <span class="nx">m</span> <span class="o">=</span> <span class="nx">Process</span><span class="p">.</span><span class="nx">findModuleByName</span><span class="p">(</span><span class="nx">moduleName</span><span class="p">);</span>
+</span></span><span class="line"><span class="cl">    <span class="kd">var</span> <span class="nx">ranges</span> <span class="o">=</span> <span class="nx">m</span><span class="p">.</span><span class="nx">enumerateRanges</span><span class="p">(</span><span class="s1">&#39;r&#39;</span><span class="p">);</span>
+</span></span><span class="line"><span class="cl">
+</span></span><span class="line"><span class="cl">    <span class="c1">// Scan each range for TLS string patterns
+</span></span></span><span class="line"><span class="cl">    <span class="kd">var</span> <span class="nx">found</span> <span class="o">=</span> <span class="p">[];</span>
+</span></span><span class="line"><span class="cl">    <span class="k">for</span> <span class="p">(</span><span class="kd">var</span> <span class="nx">r</span> <span class="o">=</span> <span class="mi">0</span><span class="p">;</span> <span class="nx">r</span> <span class="o">&lt;</span> <span class="nx">ranges</span><span class="p">.</span><span class="nx">length</span><span class="p">;</span> <span class="nx">r</span><span class="o">++</span><span class="p">)</span> <span class="p">{</span>
+</span></span><span class="line"><span class="cl">        <span class="k">for</span> <span class="p">(</span><span class="kd">var</span> <span class="nx">p</span> <span class="o">=</span> <span class="mi">0</span><span class="p">;</span> <span class="nx">p</span> <span class="o">&lt;</span> <span class="nx">hexPatterns</span><span class="p">.</span><span class="nx">length</span><span class="p">;</span> <span class="nx">p</span><span class="o">++</span><span class="p">)</span> <span class="p">{</span>
+</span></span><span class="line"><span class="cl">            <span class="k">try</span> <span class="p">{</span>
+</span></span><span class="line"><span class="cl">                <span class="kd">var</span> <span class="nx">results</span> <span class="o">=</span> <span class="nx">Memory</span><span class="p">.</span><span class="nx">scanSync</span><span class="p">(</span>
+</span></span><span class="line"><span class="cl">                    <span class="nx">ranges</span><span class="p">[</span><span class="nx">r</span><span class="p">].</span><span class="nx">base</span><span class="p">,</span>
+</span></span><span class="line"><span class="cl">                    <span class="nx">ranges</span><span class="p">[</span><span class="nx">r</span><span class="p">].</span><span class="nx">size</span><span class="p">,</span>
+</span></span><span class="line"><span class="cl">                    <span class="nx">hexPatterns</span><span class="p">[</span><span class="nx">p</span><span class="p">]</span>
+</span></span><span class="line"><span class="cl">                <span class="p">);</span>
+</span></span><span class="line"><span class="cl">                <span class="k">if</span> <span class="p">(</span><span class="nx">results</span> <span class="o">&amp;&amp;</span> <span class="nx">results</span><span class="p">.</span><span class="nx">length</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">)</span> <span class="p">{</span>
+</span></span><span class="line"><span class="cl">                    <span class="nx">found</span><span class="p">.</span><span class="nx">push</span><span class="p">({</span>
+</span></span><span class="line"><span class="cl">                        <span class="nx">pattern</span><span class="o">:</span> <span class="nx">hexPatterns</span><span class="p">[</span><span class="nx">p</span><span class="p">],</span>
+</span></span><span class="line"><span class="cl">                        <span class="nx">address</span><span class="o">:</span> <span class="nx">results</span><span class="p">[</span><span class="mi">0</span><span class="p">].</span><span class="nx">address</span><span class="p">.</span><span class="nx">toString</span><span class="p">(),</span>
+</span></span><span class="line"><span class="cl">                        <span class="nx">protection</span><span class="o">:</span> <span class="nx">ranges</span><span class="p">[</span><span class="nx">r</span><span class="p">].</span><span class="nx">protection</span>
+</span></span><span class="line"><span class="cl">                    <span class="p">});</span>
+</span></span><span class="line"><span class="cl">                    <span class="k">break</span><span class="p">;</span> <span class="c1">// One match per range is sufficient
+</span></span></span><span class="line"><span class="cl">                <span class="p">}</span>
+</span></span><span class="line"><span class="cl">            <span class="p">}</span> <span class="k">catch</span> <span class="p">(</span><span class="nx">e</span><span class="p">)</span> <span class="p">{</span>
+</span></span><span class="line"><span class="cl">                <span class="c1">// Skip unreadable ranges
+</span></span></span><span class="line"><span class="cl">            <span class="p">}</span>
+</span></span><span class="line"><span class="cl">        <span class="p">}</span>
+</span></span><span class="line"><span class="cl">    <span class="p">}</span>
+</span></span><span class="line"><span class="cl">    <span class="k">return</span> <span class="nx">found</span><span class="p">;</span>
+</span></span><span class="line"><span class="cl"><span class="p">}</span>
+</span></span></code></pre></div><p>The TLS string patterns are scanned in <strong>ASCII</strong> encoding (the standard on Linux, Android, macOS, iOS). On Windows, where DLLs may store strings as wide characters, patterns are also scanned in <strong>UTF-16LE</strong> encoding. The encoding utility handles this conversion:</p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-python" data-lang="python"><span class="line"><span class="cl"><span class="c1"># From encoding.py</span>
+</span></span><span class="line"><span class="cl"><span class="k">def</span> <span class="nf">ascii_to_hex</span><span class="p">(</span><span class="n">s</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+</span></span><span class="line"><span class="cl">    <span class="s2">&#34;&#34;&#34;Convert ASCII string to hex pattern: &#39;SSL&#39; -&gt; &#39;53 53 4c&#39;&#34;&#34;&#34;</span>
+</span></span><span class="line"><span class="cl">    <span class="k">return</span> <span class="s2">&#34; &#34;</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="sa">f</span><span class="s2">&#34;</span><span class="si">{</span><span class="nb">ord</span><span class="p">(</span><span class="n">c</span><span class="p">)</span><span class="si">:</span><span class="s2">02x</span><span class="si">}</span><span class="s2">&#34;</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">s</span><span class="p">)</span>
+</span></span><span class="line"><span class="cl">
+</span></span><span class="line"><span class="cl"><span class="k">def</span> <span class="nf">utf16le_to_hex</span><span class="p">(</span><span class="n">s</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+</span></span><span class="line"><span class="cl">    <span class="s2">&#34;&#34;&#34;Convert to UTF-16LE hex: &#39;SSL&#39; -&gt; &#39;53 00 53 00 4c 00&#39;&#34;&#34;&#34;</span>
+</span></span><span class="line"><span class="cl">    <span class="k">return</span> <span class="s2">&#34; &#34;</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="sa">f</span><span class="s2">&#34;</span><span class="si">{</span><span class="nb">ord</span><span class="p">(</span><span class="n">c</span><span class="p">)</span><span class="si">:</span><span class="s2">02x</span><span class="si">}</span><span class="s2"> 00&#34;</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">s</span><span class="p">)</span>
+</span></span></code></pre></div><p>If any of the 9 SSLKEYLOGFILE string patterns are found in a module&rsquo;s memory, that module is flagged as containing TLS functionality and proceeds to the identification stages.</p>
+<h3 id="step-3-evidence-collection--exports-and-fingerprints">Step 3: Evidence Collection &ndash; Exports and Fingerprints</h3>
+<p>Once a module is flagged as containing TLS code, we need to determine <em>which</em> TLS library it actually is. tlsLibHunter collects two types of evidence for this.</p>
+<p><strong>Export symbol checking.</strong> The tool examines the module&rsquo;s exported symbols against a dictionary of 32 known TLS function names mapped to library types:</p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-python" data-lang="python"><span class="line"><span class="cl"><span class="c1"># From tls_indicators.py (excerpt)</span>
+</span></span><span class="line"><span class="cl"><span class="n">TLS_EXPORT_SYMBOLS</span> <span class="o">=</span> <span class="p">{</span>
+</span></span><span class="line"><span class="cl">    <span class="s2">&#34;SSL_CTX_set_keylog_callback&#34;</span><span class="p">:</span> <span class="s2">&#34;openssl&#34;</span><span class="p">,</span>
+</span></span><span class="line"><span class="cl">    <span class="s2">&#34;SSL_connect&#34;</span><span class="p">:</span> <span class="s2">&#34;openssl&#34;</span><span class="p">,</span>
+</span></span><span class="line"><span class="cl">    <span class="s2">&#34;gnutls_init&#34;</span><span class="p">:</span> <span class="s2">&#34;gnutls&#34;</span><span class="p">,</span>
+</span></span><span class="line"><span class="cl">    <span class="s2">&#34;gnutls_handshake&#34;</span><span class="p">:</span> <span class="s2">&#34;gnutls&#34;</span><span class="p">,</span>
+</span></span><span class="line"><span class="cl">    <span class="s2">&#34;wolfSSL_new&#34;</span><span class="p">:</span> <span class="s2">&#34;wolfssl&#34;</span><span class="p">,</span>
+</span></span><span class="line"><span class="cl">    <span class="s2">&#34;mbedtls_ssl_init&#34;</span><span class="p">:</span> <span class="s2">&#34;mbedtls&#34;</span><span class="p">,</span>
+</span></span><span class="line"><span class="cl">    <span class="s2">&#34;NSS_Init&#34;</span><span class="p">:</span> <span class="s2">&#34;nss&#34;</span><span class="p">,</span>
+</span></span><span class="line"><span class="cl">    <span class="s2">&#34;SSLHandshake&#34;</span><span class="p">:</span> <span class="s2">&#34;securetransport&#34;</span><span class="p">,</span>
+</span></span><span class="line"><span class="cl">    <span class="s2">&#34;s2n_negotiate&#34;</span><span class="p">:</span> <span class="s2">&#34;s2n&#34;</span><span class="p">,</span>
+</span></span><span class="line"><span class="cl">    <span class="s2">&#34;rustls_client_config_builder_new&#34;</span><span class="p">:</span> <span class="s2">&#34;rustls&#34;</span><span class="p">,</span>
+</span></span><span class="line"><span class="cl">    <span class="c1"># ... 32 symbols total</span>
+</span></span><span class="line"><span class="cl"><span class="p">}</span>
+</span></span></code></pre></div><p>An important nuance: export symbols live in the <code>.dynsym</code> section, which is used by the dynamic linker at runtime. Unlike <code>.symtab</code> (removed by stripping), <code>.dynsym</code> survives stripping because the dynamic linker <em>needs</em> it. So export-based detection works on stripped dynamically linked libraries. However, statically linked libraries have no exports visible to Frida at all &ndash; stripped or not &ndash; which is why fingerprinting is essential.</p>
+<p><strong>Fingerprint string scanning.</strong> The second evidence source is library-specific identity strings in the module&rsquo;s <code>.rodata</code> section &ndash; strings that uniquely identify a particular TLS implementation:</p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-python" data-lang="python"><span class="line"><span class="cl"><span class="c1"># From fingerprints.py (excerpt)</span>
+</span></span><span class="line"><span class="cl"><span class="n">LIBRARY_FINGERPRINTS</span> <span class="o">=</span> <span class="p">[</span>
+</span></span><span class="line"><span class="cl">    <span class="n">LibraryFingerprint</span><span class="p">(</span>
+</span></span><span class="line"><span class="cl">        <span class="n">library_type</span><span class="o">=</span><span class="s2">&#34;boringssl&#34;</span><span class="p">,</span>
+</span></span><span class="line"><span class="cl">        <span class="n">display_name</span><span class="o">=</span><span class="s2">&#34;BoringSSL&#34;</span><span class="p">,</span>
+</span></span><span class="line"><span class="cl">        <span class="n">fingerprint_strings</span><span class="o">=</span><span class="p">[</span>
+</span></span><span class="line"><span class="cl">            <span class="s2">&#34;BoringSSL&#34;</span><span class="p">,</span>
+</span></span><span class="line"><span class="cl">            <span class="s2">&#34;OpenSSL 1.1.0 (compatible; BoringSSL)&#34;</span><span class="p">,</span>
+</span></span><span class="line"><span class="cl">        <span class="p">],</span>
+</span></span><span class="line"><span class="cl">    <span class="p">),</span>
+</span></span><span class="line"><span class="cl">    <span class="n">LibraryFingerprint</span><span class="p">(</span>
+</span></span><span class="line"><span class="cl">        <span class="n">library_type</span><span class="o">=</span><span class="s2">&#34;libressl&#34;</span><span class="p">,</span>
+</span></span><span class="line"><span class="cl">        <span class="n">display_name</span><span class="o">=</span><span class="s2">&#34;LibreSSL&#34;</span><span class="p">,</span>
+</span></span><span class="line"><span class="cl">        <span class="n">fingerprint_strings</span><span class="o">=</span><span class="p">[</span><span class="s2">&#34;LibreSSL&#34;</span><span class="p">],</span>
+</span></span><span class="line"><span class="cl">        <span class="n">version_patterns</span><span class="o">=</span><span class="p">[</span><span class="sa">r</span><span class="s2">&#34;LibreSSL\s+(\d+\.\d+\.\d+)&#34;</span><span class="p">],</span>
+</span></span><span class="line"><span class="cl">    <span class="p">),</span>
+</span></span><span class="line"><span class="cl">    <span class="n">LibraryFingerprint</span><span class="p">(</span>
+</span></span><span class="line"><span class="cl">        <span class="n">library_type</span><span class="o">=</span><span class="s2">&#34;openssl&#34;</span><span class="p">,</span>
+</span></span><span class="line"><span class="cl">        <span class="n">display_name</span><span class="o">=</span><span class="s2">&#34;OpenSSL&#34;</span><span class="p">,</span>
+</span></span><span class="line"><span class="cl">        <span class="n">fingerprint_strings</span><span class="o">=</span><span class="p">[</span><span class="s2">&#34;OpenSSL 3.&#34;</span><span class="p">,</span> <span class="s2">&#34;OpenSSL 1.1.&#34;</span><span class="p">,</span> <span class="s2">&#34;OpenSSL 1.0.&#34;</span><span class="p">],</span>
+</span></span><span class="line"><span class="cl">        <span class="n">version_patterns</span><span class="o">=</span><span class="p">[</span><span class="sa">r</span><span class="s2">&#34;OpenSSL\s+(\d+\.\d+\.\d+[a-z]?)&#34;</span><span class="p">],</span>
+</span></span><span class="line"><span class="cl">    <span class="p">),</span>
+</span></span><span class="line"><span class="cl">    <span class="c1"># ... 12+ more libraries</span>
+</span></span><span class="line"><span class="cl"><span class="p">]</span>
+</span></span></code></pre></div><p>The fingerprint strings are converted to ASCII hex patterns and scanned using the same memory scanning approach. For libraries that embed version information, regex patterns extract it &ndash; finding <code>&quot;OpenSSL 3.2.1&quot;</code> in memory yields both the type (<code>openssl</code>) and version (<code>3.2.1</code>).</p>
+<p>The <strong>priority ordering</strong> of fingerprints is critical. BoringSSL and LibreSSL are checked <em>before</em> OpenSSL because both are forks that also contain &ldquo;OpenSSL&rdquo; strings. BoringSSL identifies itself with the distinctive <code>&quot;OpenSSL 1.1.0 (compatible; BoringSSL)&quot;</code>, so checking for <code>&quot;BoringSSL&quot;</code> first ensures correct classification.</p>
+<h3 id="step-4-priority-based-identification">Step 4: Priority-Based Identification</h3>
+<p>With all evidence collected, tlsLibHunter&rsquo;s <code>identify_library_type()</code> function makes the final call using a strict priority cascade:</p>
+<ol>
+<li>
+<p><strong>Filename matching</strong> (highest priority) &ndash; if the module name contains a known pattern like <code>&quot;libgnutls&quot;</code>, <code>&quot;libwolfssl&quot;</code>, or <code>&quot;libconscrypt_jni&quot;</code>, the library type is immediately determined. This is fast and unambiguous for clearly-named libraries.</p>
+</li>
+<li>
+<p><strong>Fingerprint result</strong> &ndash; if filename matching is inconclusive (e.g., a generic name like <code>libapp.so</code>), the fingerprint strings from Step 3 determine the type. This handles stripped, statically-linked binaries where the filename reveals nothing.</p>
+</li>
+<li>
+<p><strong>Export symbol voting</strong> (lowest priority) &ndash; if neither filename nor fingerprints produced a result, export symbols get a vote. When multiple exports are found, each casts a vote for its associated library type, and the type with the most votes wins:</p>
+</li>
+</ol>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-python" data-lang="python"><span class="line"><span class="cl"><span class="c1"># From tls_indicators.py - export voting as a last resort</span>
+</span></span><span class="line"><span class="cl"><span class="k">if</span> <span class="n">matched_exports</span><span class="p">:</span>
+</span></span><span class="line"><span class="cl">    <span class="n">type_votes</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">int</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
+</span></span><span class="line"><span class="cl">    <span class="k">for</span> <span class="n">export</span> <span class="ow">in</span> <span class="n">matched_exports</span><span class="p">:</span>
+</span></span><span class="line"><span class="cl">        <span class="k">if</span> <span class="n">export</span> <span class="ow">in</span> <span class="n">TLS_EXPORT_SYMBOLS</span><span class="p">:</span>
+</span></span><span class="line"><span class="cl">            <span class="n">lib_type</span> <span class="o">=</span> <span class="n">TLS_EXPORT_SYMBOLS</span><span class="p">[</span><span class="n">export</span><span class="p">]</span>
+</span></span><span class="line"><span class="cl">            <span class="n">type_votes</span><span class="p">[</span><span class="n">lib_type</span><span class="p">]</span> <span class="o">=</span> <span class="n">type_votes</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">lib_type</span><span class="p">,</span> <span class="mi">0</span><span class="p">)</span> <span class="o">+</span> <span class="mi">1</span>
+</span></span><span class="line"><span class="cl">    <span class="k">if</span> <span class="n">type_votes</span><span class="p">:</span>
+</span></span><span class="line"><span class="cl">        <span class="k">return</span> <span class="nb">max</span><span class="p">(</span><span class="n">type_votes</span><span class="p">,</span> <span class="n">key</span><span class="o">=</span><span class="n">type_votes</span><span class="o">.</span><span class="n">get</span><span class="p">)</span>
+</span></span></code></pre></div><p>This priority ordering means that fingerprint-based identification always overrides export voting. A statically linked Rustls library named <code>libapp.so</code> with no exports would be identified by its <code>&quot;rustls&quot;</code> fingerprint string alone. A dynamically linked <code>libgnutls.so</code> with GnuTLS exports would be identified by filename before exports are even checked.</p>
+<p>After identification, platform-specific overrides refine the result further &ndash; but that&rsquo;s the topic of the next section.</p>
+<h2 id="cross-platform-intelligence">Cross-Platform Intelligence</h2>
+<p>Early in our development, we ran tlsLibHunter against Chrome on Android and it reported <code>libssl.so</code> as &ldquo;OpenSSL.&rdquo; That was wrong &ndash; Android&rsquo;s system <code>libssl.so</code> is actually BoringSSL, Google&rsquo;s fork of OpenSSL. We ran the same scan on macOS and got the same &ldquo;OpenSSL&rdquo; result for the system <code>libssl.so</code> &ndash; also wrong, because Apple ships LibreSSL. The filename <code>libssl.so</code> was triggering the filename-based identification, but the filename was lying.</p>
+<p>This is the <code>libssl.so</code> ambiguity problem:</p>
+<table>
+  <thead>
+      <tr>
+          <th>Platform</th>
+          <th><code>libssl.so</code> is actually</th>
+          <th>Why</th>
+      </tr>
+  </thead>
+  <tbody>
+      <tr>
+          <td>Android (system)</td>
+          <td>BoringSSL</td>
+          <td>AOSP ships BoringSSL as its system TLS library</td>
+      </tr>
+      <tr>
+          <td>macOS</td>
+          <td>LibreSSL</td>
+          <td>Apple ships LibreSSL as its system TLS library</td>
+      </tr>
+      <tr>
+          <td>Most Linux distros</td>
+          <td>OpenSSL</td>
+          <td>The traditional default</td>
+      </tr>
+  </tbody>
+</table>
+<p>To handle this, tlsLibHunter&rsquo;s classifier applies <strong>platform-specific overrides</strong> after the initial identification:</p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-python" data-lang="python"><span class="line"><span class="cl"><span class="c1"># From classifier.py (simplified)</span>
+</span></span><span class="line"><span class="cl"><span class="k">def</span> <span class="nf">_apply_platform_override</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">library_type</span><span class="p">,</span> <span class="n">name</span><span class="p">,</span> <span class="n">path</span><span class="p">):</span>
+</span></span><span class="line"><span class="cl">    <span class="n">name_lower</span> <span class="o">=</span> <span class="n">name</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span>
+</span></span><span class="line"><span class="cl">    <span class="n">path_lower</span> <span class="o">=</span> <span class="n">path</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span>
+</span></span><span class="line"><span class="cl">
+</span></span><span class="line"><span class="cl">    <span class="c1"># Only refine &#34;openssl&#34; to a more specific fork type</span>
+</span></span><span class="line"><span class="cl">    <span class="k">if</span> <span class="n">library_type</span> <span class="o">==</span> <span class="s2">&#34;openssl&#34;</span><span class="p">:</span>
+</span></span><span class="line"><span class="cl">        <span class="c1"># Android system libraries are BoringSSL</span>
+</span></span><span class="line"><span class="cl">        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">platform</span> <span class="o">==</span> <span class="s2">&#34;android&#34;</span><span class="p">:</span>
+</span></span><span class="line"><span class="cl">            <span class="n">android_system_paths</span> <span class="o">=</span> <span class="p">(</span><span class="s2">&#34;/system/&#34;</span><span class="p">,</span> <span class="s2">&#34;/vendor/&#34;</span><span class="p">,</span> <span class="s2">&#34;/apex/&#34;</span><span class="p">)</span>
+</span></span><span class="line"><span class="cl">            <span class="k">if</span> <span class="nb">any</span><span class="p">(</span><span class="n">p</span> <span class="ow">in</span> <span class="n">path_lower</span> <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">android_system_paths</span><span class="p">):</span>
+</span></span><span class="line"><span class="cl">                <span class="k">return</span> <span class="s2">&#34;boringssl&#34;</span>
+</span></span><span class="line"><span class="cl">
+</span></span><span class="line"><span class="cl">        <span class="c1"># macOS system libraries are LibreSSL</span>
+</span></span><span class="line"><span class="cl">        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">platform</span> <span class="o">==</span> <span class="s2">&#34;macos&#34;</span><span class="p">:</span>
+</span></span><span class="line"><span class="cl">            <span class="k">if</span> <span class="n">path_lower</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">&#34;/usr/lib/&#34;</span><span class="p">):</span>
+</span></span><span class="line"><span class="cl">                <span class="k">return</span> <span class="s2">&#34;libressl&#34;</span>
+</span></span><span class="line"><span class="cl">
+</span></span><span class="line"><span class="cl">    <span class="c1"># Chromium modules always use BoringSSL, regardless of platform</span>
+</span></span><span class="line"><span class="cl">    <span class="c1"># or any prior identification (this check is unconditional)</span>
+</span></span><span class="line"><span class="cl">    <span class="n">chromium_modules</span> <span class="o">=</span> <span class="p">(</span><span class="s2">&#34;libmonochrome&#34;</span><span class="p">,</span> <span class="s2">&#34;libchrome&#34;</span><span class="p">,</span> <span class="s2">&#34;libwebview&#34;</span><span class="p">)</span>
+</span></span><span class="line"><span class="cl">    <span class="k">if</span> <span class="nb">any</span><span class="p">(</span><span class="n">cm</span> <span class="ow">in</span> <span class="n">name_lower</span> <span class="k">for</span> <span class="n">cm</span> <span class="ow">in</span> <span class="n">chromium_modules</span><span class="p">):</span>
+</span></span><span class="line"><span class="cl">        <span class="k">return</span> <span class="s2">&#34;boringssl&#34;</span>
+</span></span><span class="line"><span class="cl">
+</span></span><span class="line"><span class="cl">    <span class="k">return</span> <span class="n">library_type</span>
+</span></span></code></pre></div><p>The <code>openssl</code>-to-specific-fork overrides only refine the <code>openssl</code> type based on platform knowledge. However, the Chromium module name check is <strong>unconditional</strong> &ndash; any module named <code>libmonochrome</code>, <code>libchrome</code>, or <code>libwebview</code> is classified as BoringSSL regardless of what earlier stages detected, because Chromium always bundles its own BoringSSL.</p>
+<h3 id="system-vs-app-classification">System vs. App Classification</h3>
+<p>Beyond identifying the library type, tlsLibHunter classifies each module as either <strong>system</strong> or <strong>app</strong>. This distinction matters for choosing the right hooking strategy: system libraries typically have symbols (making friTap&rsquo;s symbol-based hooks work directly), while app-bundled libraries are often stripped (requiring BoringSecretHunter&rsquo;s pattern extraction).</p>
+<p>Each platform has specific path-based classification rules. For Android:</p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-python" data-lang="python"><span class="line"><span class="cl"><span class="c1"># System library paths (from android.py)</span>
+</span></span><span class="line"><span class="cl"><span class="n">SYSTEM_LIB_PREFIXES</span> <span class="o">=</span> <span class="p">(</span>
+</span></span><span class="line"><span class="cl">    <span class="s2">&#34;/system/lib64/&#34;</span><span class="p">,</span> <span class="s2">&#34;/system/lib/&#34;</span><span class="p">,</span>
+</span></span><span class="line"><span class="cl">    <span class="s2">&#34;/vendor/lib64/&#34;</span><span class="p">,</span> <span class="s2">&#34;/vendor/lib/&#34;</span><span class="p">,</span>
+</span></span><span class="line"><span class="cl">    <span class="s2">&#34;/apex/com.android.&#34;</span><span class="p">,</span> <span class="s2">&#34;/apex/&#34;</span><span class="p">,</span>
+</span></span><span class="line"><span class="cl">    <span class="s2">&#34;/product/lib64/&#34;</span><span class="p">,</span> <span class="s2">&#34;/product/lib/&#34;</span><span class="p">,</span>
+</span></span><span class="line"><span class="cl">    <span class="s2">&#34;/system_ext/lib64/&#34;</span><span class="p">,</span> <span class="s2">&#34;/system_ext/lib/&#34;</span><span class="p">,</span>
+</span></span><span class="line"><span class="cl"><span class="p">)</span>
+</span></span></code></pre></div><p>Libraries loaded from <code>/data/app/</code> paths, or with <code>!</code> in the path (indicating loading from inside an APK), are classified as app libraries.</p>
+<h3 id="lessons-learned-1">Lessons Learned</h3>
+<p>Building the cross-platform classifier taught us that library file names are unreliable, but more importantly, that <strong>no single identification signal is sufficient</strong>. Filenames lie on different platforms. Fingerprints require readable <code>.rodata</code> that may not be accessible. Export symbols are absent in statically linked binaries. The only robust approach is combining all available signals through a priority cascade, with platform-specific knowledge as a final correction layer. We also learned that Chromium-based modules deserve special treatment &ndash; they&rsquo;re common enough (Chrome, WebView, Cronet) and consistent enough (always BoringSSL) to warrant a hardcoded override rather than relying on the general detection pipeline.</p>
+<h2 id="practical-usage">Practical Usage</h2>
+<p>Let&rsquo;s walk through what it actually looks like to use tlsLibHunter, starting with the simplest case and building up to complex mobile workflows.</p>
+<h3 id="a-desktop-scan">A Desktop Scan</h3>
+<p>The most basic usage scans a local process. By default, tlsLibHunter both scans <em>and</em> extracts libraries. The <code>-l</code> flag makes it list-only (scan without extraction):</p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-bash" data-lang="bash"><span class="line"><span class="cl">tlsLibHunter firefox -l
+</span></span></code></pre></div><p>This attaches to the running Firefox process, scans all loaded modules for TLS indicators, and displays a table of detected libraries. A typical Firefox result might show the system&rsquo;s <code>libssl.so</code> (OpenSSL or LibreSSL depending on platform) plus any bundled TLS libraries.</p>
+<h3 id="targeting-android">Targeting Android</h3>
+<p>For mobile devices, add the <code>-m</code> flag. tlsLibHunter connects to the first USB device via Frida:</p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-bash" data-lang="bash"><span class="line"><span class="cl">tlsLibHunter org.thoughtcrime.securesms -m -l
+</span></span></code></pre></div><p>When multiple devices are connected, specify one by serial:</p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-bash" data-lang="bash"><span class="line"><span class="cl">tlsLibHunter org.thoughtcrime.securesms --serial ABC123 -l
+</span></span></code></pre></div><h3 id="example-output">Example Output</h3>
+<p>Using the default table format, tlsLibHunter displays a rich table (via the <a href="https://github.com/Textualize/rich" target="_blank" rel="noopener">Rich</a>
+ library) with color-coded columns:</p>
+<pre tabindex="0"><code>                  TLS Libraries in &#39;org.thoughtcrime.securesms&#39; (android)
+ #  Library              Type                   Class    Size       Path
+ 1  libssl.so            boringssl              system   284.5 KiB  /apex/com.android.conscrypt/lib64/libssl.so
+ 2  libconscrypt_jni.so  boringssl              app      2.0 MiB   /data/app/.../lib/arm64-v8a/libconscrypt_jni.so
+ 3  libsignal_jni.so     rustls                 app      6.6 MiB   /data/app/.../lib/arm64-v8a/libsignal_jni.so
+ 4  libringrtc_rffi.so   boringssl              app      7.3 MiB   /data/app/.../lib/arm64-v8a/libringrtc_rffi.so
+
+Scanned 47 modules in 1.23s
+</code></pre><p>Here we can see the same Signal Messenger libraries we discovered using scanner.js in the <a href="http://localhost:1315/posts/boringsecrethunter-hooking-boringssl-on-android/">previous blog post</a>
+ &ndash; but now with proper library type identification. The system <code>libssl.so</code> is correctly classified as BoringSSL (not OpenSSL), <code>libsignal_jni.so</code> is identified as containing Rustls, and the other app libraries are flagged as BoringSSL. The &ldquo;Class&rdquo; column immediately tells us which libraries need pattern extraction (app) and which can be hooked by name (system).</p>
+<h3 id="spawn-mode">Spawn Mode</h3>
+<p>Sometimes you need to catch TLS activity that happens early in an app&rsquo;s lifecycle &ndash; before you could manually attach. Spawn mode (<code>-s</code>) starts the app from scratch and attaches immediately:</p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-bash" data-lang="bash"><span class="line"><span class="cl">tlsLibHunter org.thoughtcrime.securesms -m -s -l
+</span></span></code></pre></div><p>Without <code>-s</code>, tlsLibHunter attaches to an already-running process.</p>
+<h3 id="output-formats">Output Formats</h3>
+<p>For scripting and automation, use JSON output:</p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-bash" data-lang="bash"><span class="line"><span class="cl">tlsLibHunter firefox -l -f json
+</span></span></code></pre></div><p>The JSON includes all detection metadata: matched TLS patterns, export symbols, fingerprint strings, detected versions, and classification data. There&rsquo;s also a plain text format (<code>-f plain</code>) for simple pipeline consumption.</p>
+<h3 id="python-api">Python API</h3>
+<p>For integration into larger analysis workflows, tlsLibHunter offers a clean Python API:</p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-python" data-lang="python"><span class="line"><span class="cl"><span class="kn">from</span> <span class="nn">tlslibhunter</span> <span class="kn">import</span> <span class="n">TLSLibHunter</span>
+</span></span><span class="line"><span class="cl">
+</span></span><span class="line"><span class="cl"><span class="c1"># Context manager (recommended)</span>
+</span></span><span class="line"><span class="cl"><span class="k">with</span> <span class="n">TLSLibHunter</span><span class="p">(</span><span class="s2">&#34;firefox&#34;</span><span class="p">)</span> <span class="k">as</span> <span class="n">hunter</span><span class="p">:</span>
+</span></span><span class="line"><span class="cl">    <span class="n">result</span> <span class="o">=</span> <span class="n">hunter</span><span class="o">.</span><span class="n">scan</span><span class="p">()</span>
+</span></span><span class="line"><span class="cl">    <span class="k">for</span> <span class="n">lib</span> <span class="ow">in</span> <span class="n">result</span><span class="o">.</span><span class="n">libraries</span><span class="p">:</span>
+</span></span><span class="line"><span class="cl">        <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">&#34;</span><span class="si">{</span><span class="n">lib</span><span class="o">.</span><span class="n">name</span><span class="si">}</span><span class="s2"> (</span><span class="si">{</span><span class="n">lib</span><span class="o">.</span><span class="n">library_type</span><span class="si">}</span><span class="s2">) - </span><span class="si">{</span><span class="n">lib</span><span class="o">.</span><span class="n">classification</span><span class="si">}</span><span class="s2">&#34;</span><span class="p">)</span>
+</span></span><span class="line"><span class="cl">        <span class="c1"># Key fields: name, path, library_type, classification,</span>
+</span></span><span class="line"><span class="cl">        <span class="c1">#   detected_version, size, matched_patterns, matched_exports</span>
+</span></span><span class="line"><span class="cl">
+</span></span><span class="line"><span class="cl"><span class="c1"># Mobile device</span>
+</span></span><span class="line"><span class="cl"><span class="k">with</span> <span class="n">TLSLibHunter</span><span class="p">(</span><span class="s2">&#34;org.thoughtcrime.securesms&#34;</span><span class="p">,</span> <span class="n">mobile</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span> <span class="k">as</span> <span class="n">hunter</span><span class="p">:</span>
+</span></span><span class="line"><span class="cl">    <span class="n">result</span> <span class="o">=</span> <span class="n">hunter</span><span class="o">.</span><span class="n">scan</span><span class="p">()</span>
+</span></span><span class="line"><span class="cl">    <span class="n">extractions</span> <span class="o">=</span> <span class="n">hunter</span><span class="o">.</span><span class="n">extract</span><span class="p">(</span><span class="n">result</span><span class="p">,</span> <span class="n">output_dir</span><span class="o">=</span><span class="s2">&#34;./tls_libs&#34;</span><span class="p">)</span>
+</span></span><span class="line"><span class="cl">
+</span></span><span class="line"><span class="cl"><span class="c1"># One-liner: scan + extract in a single call</span>
+</span></span><span class="line"><span class="cl"><span class="c1"># **kwargs are forwarded to the TLSLibHunter constructor</span>
+</span></span><span class="line"><span class="cl"><span class="n">result</span><span class="p">,</span> <span class="n">extractions</span> <span class="o">=</span> <span class="n">TLSLibHunter</span><span class="o">.</span><span class="n">run</span><span class="p">(</span>
+</span></span><span class="line"><span class="cl">    <span class="s2">&#34;org.thoughtcrime.securesms&#34;</span><span class="p">,</span>
+</span></span><span class="line"><span class="cl">    <span class="n">mobile</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+</span></span><span class="line"><span class="cl">    <span class="n">extract</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+</span></span><span class="line"><span class="cl">    <span class="n">output_dir</span><span class="o">=</span><span class="s2">&#34;./tls_libs&#34;</span><span class="p">,</span>
+</span></span><span class="line"><span class="cl"><span class="p">)</span>
+</span></span><span class="line"><span class="cl">
+</span></span><span class="line"><span class="cl"><span class="c1"># Full configuration via config object (for options like format, verbose)</span>
+</span></span><span class="line"><span class="cl"><span class="kn">from</span> <span class="nn">tlslibhunter.config</span> <span class="kn">import</span> <span class="n">HunterConfig</span>
+</span></span><span class="line"><span class="cl">
+</span></span><span class="line"><span class="cl"><span class="n">config</span> <span class="o">=</span> <span class="n">HunterConfig</span><span class="p">(</span>
+</span></span><span class="line"><span class="cl">    <span class="n">target</span><span class="o">=</span><span class="s2">&#34;org.thoughtcrime.securesms&#34;</span><span class="p">,</span>
+</span></span><span class="line"><span class="cl">    <span class="n">mobile</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+</span></span><span class="line"><span class="cl">    <span class="n">serial</span><span class="o">=</span><span class="s2">&#34;ABC123&#34;</span><span class="p">,</span>
+</span></span><span class="line"><span class="cl">    <span class="nb">format</span><span class="o">=</span><span class="s2">&#34;json&#34;</span><span class="p">,</span>
+</span></span><span class="line"><span class="cl">    <span class="n">verbose</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+</span></span><span class="line"><span class="cl"><span class="p">)</span>
+</span></span><span class="line"><span class="cl"><span class="n">hunter</span> <span class="o">=</span> <span class="n">TLSLibHunter</span><span class="o">.</span><span class="n">from_config</span><span class="p">(</span><span class="n">config</span><span class="p">)</span>
+</span></span></code></pre></div><h2 id="library-extraction">Library Extraction</h2>
+<p>Once TLS libraries are identified, tlsLibHunter can extract them from the target device for offline analysis with tools like BoringSecretHunter or Ghidra.</p>
+<h3 id="extraction-strategy-cascade">Extraction Strategy Cascade</h3>
+<p>Each platform defines an ordered cascade of extraction methods, tried from most efficient to most universal. The first method that succeeds is used; if it fails, the strategy automatically falls through to the next:</p>
+<table>
+  <thead>
+      <tr>
+          <th>Platform</th>
+          <th>Extraction Order</th>
+      </tr>
+  </thead>
+  <tbody>
+      <tr>
+          <td>Android</td>
+          <td>APK inner -&gt; ADB pull -&gt; Memory dump</td>
+      </tr>
+      <tr>
+          <td>iOS</td>
+          <td>Frida read -&gt; Memory dump</td>
+      </tr>
+      <tr>
+          <td>Linux</td>
+          <td>Disk copy -&gt; Memory dump</td>
+      </tr>
+      <tr>
+          <td>macOS</td>
+          <td>Disk copy -&gt; Memory dump</td>
+      </tr>
+      <tr>
+          <td>Windows</td>
+          <td>Disk copy -&gt; Memory dump</td>
+      </tr>
+  </tbody>
+</table>
+<p>On Android, the <strong>APK inner extraction</strong> method handles apps that set <code>android:extractNativeLibs=&quot;false&quot;</code> in their manifest. These apps load native libraries directly from inside the APK without extracting them to disk, which means there&rsquo;s no standalone <code>.so</code> file to pull via ADB. tlsLibHunter locates the library within the APK archive and extracts it directly &ndash; solving one of the trickiest aspects of Android library extraction, where the library exists only as an entry inside a ZIP file. If that fails, standard <strong>ADB pull</strong> copies the library from the device filesystem.</p>
+<h3 id="memory-dump-as-universal-fallback">Memory Dump as Universal Fallback</h3>
+<p>When all file-based extraction methods fail, tlsLibHunter falls back to <strong>memory dumping</strong> &ndash; reading the library&rsquo;s memory range directly through Frida. This universal fallback works on every platform: if the library is loaded into memory, its code and read-only data can be captured regardless of how it got there. The resulting dump is a raw memory image rather than a proper ELF/PE/Mach-O file, but it&rsquo;s sufficient for string analysis and byte pattern extraction with BoringSecretHunter.</p>
+<p>Note that memory-dumped libraries may contain process-specific data (relocated pointers, runtime state) that differs from the original on-disk binary. File-based extraction produces identical copies.</p>
+<h3 id="running-extraction">Running Extraction</h3>
+<p>By default, tlsLibHunter scans <em>and</em> extracts. The <code>-l</code> flag opts out of extraction. The <code>-o</code> flag specifies an output directory (and re-enables extraction even if <code>-l</code> was also passed):</p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-bash" data-lang="bash"><span class="line"><span class="cl"><span class="c1"># Scan + extract to default directory (./tls_libs_&lt;target&gt;)</span>
+</span></span><span class="line"><span class="cl">tlsLibHunter org.thoughtcrime.securesms -m
+</span></span><span class="line"><span class="cl">
+</span></span><span class="line"><span class="cl"><span class="c1"># Scan + extract to specific directory</span>
+</span></span><span class="line"><span class="cl">tlsLibHunter org.thoughtcrime.securesms -m -o ./extracted
+</span></span><span class="line"><span class="cl">
+</span></span><span class="line"><span class="cl"><span class="c1"># Scan only, no extraction</span>
+</span></span><span class="line"><span class="cl">tlsLibHunter org.thoughtcrime.securesms -m -l
+</span></span></code></pre></div><h2 id="integration-with-the-fritap-ecosystem">Integration with the friTap Ecosystem</h2>
+<p>The real power of tlsLibHunter emerges when combined with the broader tool ecosystem. Here&rsquo;s the complete workflow for analyzing Signal Messenger&rsquo;s stripped Rustls library:</p>
+<h3 id="step-1-identify-tls-libraries">Step 1: Identify TLS Libraries</h3>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-bash" data-lang="bash"><span class="line"><span class="cl">tlsLibHunter org.thoughtcrime.securesms -m -l
+</span></span></code></pre></div><p>The output tells us <code>libsignal_jni.so</code> contains Rustls (an app library, likely stripped) and the system <code>libssl.so</code> is BoringSSL (a system library with symbols).</p>
+<h3 id="step-2-extract-libraries-for-analysis">Step 2: Extract Libraries for Analysis</h3>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-bash" data-lang="bash"><span class="line"><span class="cl">tlsLibHunter org.thoughtcrime.securesms -m -o ./extracted
+</span></span></code></pre></div><p>This extracts the identified TLS libraries to disk.</p>
+<h3 id="step-3-generate-byte-patterns-if-needed">Step 3: Generate Byte Patterns (if needed)</h3>
+<p>For the stripped <code>libsignal_jni.so</code>, use BoringSecretHunter to extract function patterns:</p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-bash" data-lang="bash"><span class="line"><span class="cl">cp extracted/libsignal_jni.so BoringSecretHunter/binary/
+</span></span><span class="line"><span class="cl">
+</span></span><span class="line"><span class="cl">docker run --rm <span class="se">\
+</span></span></span><span class="line"><span class="cl">  -v <span class="s2">&#34;</span><span class="k">$(</span><span class="nb">pwd</span><span class="k">)</span><span class="s2">/BoringSecretHunter/binary&#34;</span>:/usr/local/src/binaries <span class="se">\
+</span></span></span><span class="line"><span class="cl">  -v <span class="s2">&#34;</span><span class="k">$(</span><span class="nb">pwd</span><span class="k">)</span><span class="s2">/results&#34;</span>:/host_output <span class="se">\
+</span></span></span><span class="line"><span class="cl">  boringsecrethunter
+</span></span></code></pre></div><p>This produces byte patterns for the key-logging function that friTap can use.</p>
+<h3 id="step-4-hook-and-extract-keys">Step 4: Hook and Extract Keys</h3>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-bash" data-lang="bash"><span class="line"><span class="cl">fritap -m -v -k keys.log --patterns pattern.json org.thoughtcrime.securesms
+</span></span></code></pre></div><h3 id="when-to-skip-steps">When to Skip Steps</h3>
+<p>Not every scenario requires all four steps:</p>
+<ul>
+<li><strong>System libraries with symbols</strong> (e.g., <code>/apex/com.android.conscrypt/lib64/libssl.so</code>): Skip steps 2-3 entirely. friTap can hook these directly by symbol name.</li>
+<li><strong>Libraries with built-in patterns</strong> (e.g., Cronet, Flutter): Skip step 3. friTap ships with patterns for common targets.</li>
+<li><strong>Known library types</strong>: If tlsLibHunter identifies a library as Rustls or GnuTLS, friTap has native support for hooking many TLS libraries by function name &ndash; BoringSecretHunter is specialized for BoringSSL patterns.</li>
+</ul>
+<h2 id="supported-tls-libraries">Supported TLS Libraries</h2>
+<p>tlsLibHunter detects the following 17 TLS implementations through a combination of string patterns, export symbols, and binary fingerprints:</p>
+<table>
+  <thead>
+      <tr>
+          <th>Library</th>
+          <th>Detection Methods</th>
+          <th>Version Extraction</th>
+          <th>Platforms</th>
+      </tr>
+  </thead>
+  <tbody>
+      <tr>
+          <td>OpenSSL</td>
+          <td>Patterns + Exports + Fingerprint</td>
+          <td>Yes</td>
+          <td>All</td>
+      </tr>
+      <tr>
+          <td>BoringSSL</td>
+          <td>Patterns + Exports + Fingerprint</td>
+          <td>No (by design)</td>
+          <td>All</td>
+      </tr>
+      <tr>
+          <td>LibreSSL</td>
+          <td>Patterns + Fingerprint</td>
+          <td>Yes</td>
+          <td>All</td>
+      </tr>
+      <tr>
+          <td>GnuTLS</td>
+          <td>Patterns + Exports + Fingerprint</td>
+          <td>Yes</td>
+          <td>Linux, macOS</td>
+      </tr>
+      <tr>
+          <td>wolfSSL</td>
+          <td>Patterns + Exports + Fingerprint</td>
+          <td>Yes</td>
+          <td>All</td>
+      </tr>
+      <tr>
+          <td>Mbed TLS</td>
+          <td>Patterns + Exports + Fingerprint</td>
+          <td>Yes</td>
+          <td>All</td>
+      </tr>
+      <tr>
+          <td>NSS</td>
+          <td>Patterns + Exports + Fingerprint</td>
+          <td>Yes</td>
+          <td>Linux, Windows</td>
+      </tr>
+      <tr>
+          <td>SChannel</td>
+          <td>Patterns + Exports</td>
+          <td>No</td>
+          <td>Windows</td>
+      </tr>
+      <tr>
+          <td>SecureTransport</td>
+          <td>Patterns + Exports</td>
+          <td>No</td>
+          <td>macOS, iOS</td>
+      </tr>
+      <tr>
+          <td>Rustls</td>
+          <td>Patterns + Exports + Fingerprint</td>
+          <td>No</td>
+          <td>All</td>
+      </tr>
+      <tr>
+          <td>s2n-tls</td>
+          <td>Patterns + Exports + Fingerprint</td>
+          <td>No</td>
+          <td>Linux</td>
+      </tr>
+      <tr>
+          <td>BearSSL</td>
+          <td>Patterns + Exports</td>
+          <td>No</td>
+          <td>All</td>
+      </tr>
+      <tr>
+          <td>Botan</td>
+          <td>Patterns + Exports + Fingerprint</td>
+          <td>Yes</td>
+          <td>All</td>
+      </tr>
+      <tr>
+          <td>MatrixSSL</td>
+          <td>Patterns + Fingerprint</td>
+          <td>No</td>
+          <td>All</td>
+      </tr>
+      <tr>
+          <td>Go crypto/tls</td>
+          <td>Patterns + Fingerprint</td>
+          <td>No</td>
+          <td>All</td>
+      </tr>
+      <tr>
+          <td>picotls</td>
+          <td>Patterns</td>
+          <td>No</td>
+          <td>All</td>
+      </tr>
+      <tr>
+          <td>AWS-LC</td>
+          <td>Patterns + Fingerprint</td>
+          <td>No</td>
+          <td>All</td>
+      </tr>
+  </tbody>
+</table>
+<p>&ldquo;Patterns&rdquo; (SSLKEYLOGFILE string scanning) is the universal baseline that works for every library. Exports and fingerprints add specificity for classification and version detection. Note that JSON output uses internal type identifiers (e.g., <code>gotls</code> for Go crypto/tls, <code>aws-lc</code> for AWS-LC) rather than the display names shown here.</p>
+<h2 id="troubleshooting">Troubleshooting</h2>
+<p><strong>Scan returns no libraries</strong>: Check that the target process is actually running (<code>frida-ps</code> or <code>frida-ps -U</code> for mobile). Ensure you have sufficient privileges &ndash; on desktop, you may need to run as the same user or with <code>sudo</code>. If the app uses anti-instrumentation techniques that block Frida injection, tlsLibHunter cannot attach.</p>
+<p><strong>Library detected but wrong type</strong>: This can happen with unusual library names or uncommon TLS implementations. Run with <code>-v</code> (verbose) to see all scanned modules and their detection details. The JSON output format (<code>-f json</code>) provides complete metadata including which patterns, exports, and fingerprints matched.</p>
+<p><strong>Extraction fails</strong>: Extraction requires additional privileges beyond scanning. On Android, ADB pull needs the file to be accessible; libraries inside APKs with <code>extractNativeLibs=&quot;false&quot;</code> may require the APK inner extraction path. Memory dump (the universal fallback) should always work if the scan succeeded.</p>
+<p><strong>Frida can&rsquo;t attach</strong>: Ensure frida-server is running on the device (<code>adb shell &quot;su -c '/data/local/tmp/frida-server &amp;'&quot;</code>). Verify USB debugging is enabled and <code>adb devices</code> lists your device. Check that frida-server and the Frida Python package are the same version.</p>
+<h2 id="security-considerations">Security Considerations</h2>
+<p><strong>Privilege requirements</strong>: tlsLibHunter requires the ability to attach to and instrument the target process via Frida. On desktop systems, this typically means running as the same user or with elevated privileges. On mobile devices, it requires root (Android) or jailbreak (iOS).</p>
+<p><strong>Read-only operation</strong>: The scanning phase is strictly read-only. tlsLibHunter does not modify process memory, inject hooks, or alter execution flow. It only reads loaded module metadata, memory contents, and export tables. The extraction phase copies library files but does not modify the originals.</p>
+<p><strong>Intended use cases</strong>: tlsLibHunter is designed for security research, forensic analysis, malware investigation, and compliance auditing. These techniques require privileged access to the target system. This is not a vulnerability in any TLS implementation &ndash; anyone with the level of access needed to run Frida could equally read app memory directly, take screenshots, or log keystrokes. The fundamental reason this entire approach works is that <strong>key material must exist in memory</strong> during the TLS handshake. This is an inherent property of any encryption system running on a host, not a weakness in the cryptographic implementation.</p>
+<h2 id="conclusion">Conclusion</h2>
+<p>The journey from research to a working tool is the story of tlsLibHunter. Our paper introduced TLSKeyHunter, a static analysis framework that uses TLS key-schedule labels to locate key derivation functions and extract Key-Derivation Fingerprints for runtime key extraction. tlsLibHunter complements this by solving a prerequisite problem: identifying which TLS libraries are present in a running process. During tlsLibHunter&rsquo;s development, we discovered that TLS libraries universally embed SSLKEYLOGFILE-format string labels in their binary data sections, and that these strings survive even the most aggressive stripping. This observation &ndash; distinct from but building on our use of key-schedule labels for KDF identification in TLSKeyHunter &ndash; became a multi-stage detection pipeline that combines memory scanning, export symbol analysis, binary fingerprinting, and platform-specific classification to reliably identify TLS libraries in running processes.</p>
+<p>Building the tool forced us to confront real-world messiness: the <code>libssl.so</code> ambiguity across platforms, libraries loaded from inside APK archives, the need to distinguish BoringSSL from OpenSSL when both share function names and version strings, and the cascade of extraction strategies needed to get binaries off different device types. Each of these challenges shaped the tool&rsquo;s architecture.</p>
+<p>What we find most satisfying is how tlsLibHunter closes the gap in the TLS analysis pipeline. A year ago, the question &ldquo;what TLS libraries does this app use?&rdquo; required manual investigation with <code>strings</code>, <code>readelf</code>, and Frida scripts. Now it&rsquo;s a single command. Combined with BoringSecretHunter for pattern extraction and friTap for key interception, tlsLibHunter completes a research-to-practice pipeline that makes TLS traffic analysis accessible to forensic analysts and security researchers who don&rsquo;t have time to reverse-engineer every binary they encounter.</p>
+<p>The tool is open-source and <a href="https://github.com/monkeywave/tlsLibHunter" target="_blank" rel="noopener">available on GitHub</a>
+. We welcome contributions &ndash; particularly new TLS library fingerprints, platform-specific extraction methods, and detection patterns for emerging TLS implementations.</p>
+<h2 id="resources">Resources</h2>
+<ul>
+<li><strong><a href="https://github.com/monkeywave/tlsLibHunter" target="_blank" rel="noopener">tlsLibHunter GitHub Repository</a>
+</strong> &ndash; the tool itself</li>
+<li><strong><a href="https://doi.org/10.1016/j.fsidi.2025.301975" target="_blank" rel="noopener">Paper: &ldquo;All your TLS keys are belong to Us&rdquo;</a>
+</strong> &ndash; FSI: Digital Investigation, 2025</li>
+<li><strong><a href="https://github.com/fkie-cad/friTap/" target="_blank" rel="noopener">friTap GitHub Repository</a>
+</strong> &ndash; TLS key extraction tool</li>
+<li><strong><a href="https://github.com/monkeywave/BoringSecretHunter" target="_blank" rel="noopener">BoringSecretHunter GitHub Repository</a>
+</strong> &ndash; byte pattern extraction for stripped binaries</li>
+<li><strong><a href="http://localhost:1315/posts/boringsecrethunter-hooking-boringssl-on-android/">Previous Blog Post: Intercepting Android&rsquo;s Encrypted Traffic</a>
+</strong> &ndash; BoringSecretHunter walkthrough</li>
+<li><strong><a href="https://www.ietf.org/archive/id/draft-thomson-tls-keylogfile-00.html" target="_blank" rel="noopener">SSLKEYLOGFILE Format Specification (IETF Draft)</a>
+</strong> &ndash; the keylog format standard</li>
+<li><strong><a href="https://frida.re/" target="_blank" rel="noopener">Frida</a>
+</strong> &ndash; dynamic instrumentation framework</li>
+<li><strong><a href="https://lolcads.github.io/posts/2022/08/fritap/" target="_blank" rel="noopener">Original friTap Blog Post</a>
+</strong> &ndash; friTap introduction</li>
+</ul>
+
+      </article>
+
+      
+
+
+
+
+    </div>
+  </div>
+</div>
+
+  </main>
+  <footer class="flex flex-none justify-center">
+    <section class="flex flex-col md:flex-row mx-2 md:mx-0 gap-2 md:gap-0 justify-between w-full max-w-4xl lg:max-w-5xl py-6 text-slate-500 dark:text-slate-300">
+  <div class="flex flex-row">
+    
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+
+
+  </div>
+  <div class="grow"></div>
+  <div class="flex flex-row">
+    <i class="h-6 w-6 flex-none"><svg xmlns="http://www.w3.org/2000/svg" class="icon icon-tabler icon-tabler-copyright" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round">
+   <path stroke="none" d="M0 0h24v24H0z" fill="none"></path>
+   <path d="M12 12m-9 0a9 9 0 1 0 18 0a9 9 0 1 0 -18 0"></path>
+   <path d="M14 9.75a3.016 3.016 0 0 0 -4.163 .173a2.993 2.993 0 0 0 0 4.154a3.016 3.016 0 0 0 4.163 .173"></path>
+</svg>
+</i> 2023 - 2026 Daniel Baier
+    
+  </div>
+  
+  <div class="flex flex-row">
+    <span class="ml-0 pl-0 md:ml-2 md:pl-2 border-l-0 md:border-l border-slate-300 dark:border-slate-400">
+      Powered by <a href="https://gohugo.io" target="_blank" rel="noopener" class="underline">Hugo</a> <span class="text-red-600">&hearts;</span> <a href="https://github.com/tomowang/hugo-theme-tailwind" target="_blank" rel="noopener" class="underline">Tailwind</a>
+    </span>
+  </div>
+  
+</section>
+
+  </footer>
+  <script src="/main.js"></script>
+
+<div class="hidden top-1 right-1" id="code-copy">
+  <i class="h-6 w-6 block">
+    <svg xmlns="http://www.w3.org/2000/svg" class="icon icon-tabler icon-tabler-copy" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round">
+  <path stroke="none" d="M0 0h24v24H0z" fill="none"/>
+  <path d="M7 7m0 2.667a2.667 2.667 0 0 1 2.667 -2.667h8.666a2.667 2.667 0 0 1 2.667 2.667v8.666a2.667 2.667 0 0 1 -2.667 2.667h-8.666a2.667 2.667 0 0 1 -2.667 -2.667z" />
+  <path d="M4.012 16.737a2.005 2.005 0 0 1 -1.012 -1.737v-10c0 -1.1 .9 -2 2 -2h10c.75 0 1.158 .385 1.5 1" />
+</svg>
+
+  </i>
+</div>
+<div class="hidden top-1 right-1" id="code-copy-done">
+  <i class="h-6 w-6 block">
+    <svg xmlns="http://www.w3.org/2000/svg" class="icon icon-tabler icon-tabler-check" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round">
+  <path stroke="none" d="M0 0h24v24H0z" fill="none"/>
+  <path d="M5 12l5 5l10 -10" />
+</svg>
+
+  </i>
+</div><script src="/code-copy.js"></script>
+
+
+
+
+
+</body>
+</html>

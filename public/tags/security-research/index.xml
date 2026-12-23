@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8" standalone="yes"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
+  <channel>
+    <title>Security Research on Just a monkey working with bits and bytes</title>
+    <link>http://localhost:1315/tags/security-research/</link>
+    <description>Recent content in Security Research on Just a monkey working with bits and bytes</description>
+    <generator>Hugo</generator>
+    <language>en</language>
+    <managingEditor>user@example.com (Hugo Author)</managingEditor>
+    <webMaster>user@example.com (Hugo Author)</webMaster>
+    <copyright>Daniel Baier</copyright>
+    <lastBuildDate>Sat, 28 Feb 2026 10:00:00 +0100</lastBuildDate>
+    <atom:link href="http://localhost:1315/tags/security-research/index.xml" rel="self" type="application/rss+xml" />
+    <item>
+      <title>From Paper to Tool: Identifying TLS Libraries in Running Processes with tlsLibHunter</title>
+      <link>http://localhost:1315/posts/tlslibhunter-identifying-tls-libraries/</link>
+      <pubDate>Sat, 28 Feb 2026 10:00:00 +0100</pubDate><author>user@example.com (Hugo Author)</author>
+      <guid>http://localhost:1315/posts/tlslibhunter-identifying-tls-libraries/</guid>
+      <description>&lt;h2 id=&#34;introduction&#34;&gt;Introduction&lt;/h2&gt;&#xA;&lt;p&gt;Picture this: you&amp;rsquo;re investigating a banking application on Android that&amp;rsquo;s been flagged as suspicious. You&amp;rsquo;ve captured its network traffic &amp;ndash; pure gibberish, all TLS-encrypted. You fire up &lt;a href=&#34;https://github.com/fkie-cad/friTap/&#34; target=&#34;_blank&#34; rel=&#34;noopener&#34;&gt;friTap&lt;/a&gt;&#xA; to extract the session keys, but friTap needs to know &lt;em&gt;which TLS library to hook&lt;/em&gt;. You check the loaded modules and find five &lt;code&gt;.so&lt;/code&gt; files. Which ones contain TLS code? The app doesn&amp;rsquo;t use the system&amp;rsquo;s &lt;code&gt;libssl.so&lt;/code&gt; &amp;ndash; it bundles something custom. The binary is stripped, so there are no symbol names to search for. You&amp;rsquo;re stuck at step zero.&lt;/p&gt;</description>
+    </item>
+    <item>
+      <title>Intercepting Android&#39;s Encrypted Traffic: Hooking BoringSSL with friTap</title>
+      <link>http://localhost:1315/posts/boringsecrethunter-hooking-boringssl-on-android/</link>
+      <pubDate>Fri, 28 Feb 2025 17:43:13 +0100</pubDate><author>user@example.com (Hugo Author)</author>
+      <guid>http://localhost:1315/posts/boringsecrethunter-hooking-boringssl-on-android/</guid>
+      <description>&lt;h2 id=&#34;introduction&#34;&gt;Introduction&lt;/h2&gt;&#xA;&lt;p&gt;Picture this: you&amp;rsquo;re analyzing an Android application that&amp;rsquo;s sending encrypted traffic to suspicious servers. You&amp;rsquo;ve captured the packets, but they&amp;rsquo;re just gibberish—TLS encryption has turned everything into an unreadable stream of bytes. The app has no proxy settings to configure, certificate pinning blocks your MITM attempts, and traditional interception tools are useless. How do you peek inside?&lt;/p&gt;&#xA;&lt;p&gt;This is the puzzle we set out to solve. The answer lies not in breaking the encryption, but in catching the keys before they&amp;rsquo;re used. Every TLS implementation must, at some point, have the session keys in memory. If we can find the exact moment when those keys are generated and hook into that function, we can extract them and decrypt the traffic at our leisure.&lt;/p&gt;</description>
+    </item>
+  </channel>
+</rss>

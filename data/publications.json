@@ -1,0 +1,84 @@
+[
+  {
+    "title": "Pakunoda: Kernel Profile Reconstruction from Self-Describing Linux Memory",
+    "authors": [
+      "Daniel Baier",
+      "Axel Mahr"
+    ],
+    "venue": "Digital Forensics Conference Europe 2027",
+    "manuscript": "dfc_eu_2027_pakunoda.pdf"
+  },
+  {
+    "doi": "10.1016/j.fsidi.2023.301678",
+    "title": "Forensic implications of stacked file systems",
+    "authors": [
+      "Jan-Niclas Hilgert",
+      "Martin Lambertz",
+      "Daniel Baier"
+    ],
+    "venue": "Forensic Science International: Digital Investigation",
+    "published": "2024-03"
+  },
+  {
+    "doi": "10.1016/j.fsidi.2024.301766",
+    "title": "TLS key material identification and extraction in memory: Current state and future challenges",
+    "authors": [
+      "Daniel Baier",
+      "Alexander Basse",
+      "Jan-Niclas Hilgert",
+      "Martin Lambertz"
+    ],
+    "venue": "Forensic Science International: Digital Investigation",
+    "published": "2024-07"
+  },
+  {
+    "doi": "10.1016/j.fsidi.2025.301975",
+    "title": "All your TLS keys are belong to Us: A novel approach to live memory forensic key extraction",
+    "authors": [
+      "Daniel Baier",
+      "Martin Lambertz"
+    ],
+    "venue": "Forensic Science International: Digital Investigation",
+    "published": "2025-10"
+  },
+  {
+    "doi": "10.1145/3785318.3785321",
+    "title": "Keys in Flux: A Forensic Perspective on Implementation Diversity in Cryptographic Protocols",
+    "authors": [
+      "Daniel Baier",
+      "Julian Lengersdorff"
+    ],
+    "venue": "Proceedings of the Digital Forensics Doctoral Symposium",
+    "published": "2026-03-23"
+  },
+  {
+    "doi": "10.1145/3848418",
+    "title": "Memory Slice: A Process-Centric Dump Format for Differential Memory Analysis and Volatility 3 Plugin Synthesis",
+    "authors": [
+      "Daniel Baier",
+      "Martin Lambertz"
+    ],
+    "venue": "Digital Threats: Research and Practice",
+    "published": "2026-10-11"
+  },
+  {
+    "doi": "10.18464/cybin.v5i1.31",
+    "title": "DeStroid – Fighting String Encryption in Android Malware",
+    "authors": [
+      "Daniel Baier",
+      "Martin Lambertz"
+    ],
+    "venue": "The Journal on Cybercrime and Digital Investigations",
+    "published": "2019-12-31"
+  },
+  {
+    "doi": "10.5070/sr33160040",
+    "title": "[Solution] Algorithmic Heap Layout Manipulation in the Linux Kernel",
+    "authors": [
+      "Max Jens Ufer",
+      "Daniel Baier"
+    ],
+    "venue": "Journal of Systems Research",
+    "published": "2023-02-01"
+  }
+]

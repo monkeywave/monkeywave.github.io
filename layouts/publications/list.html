@@ -1,0 +1,18 @@
+{{ define "main" }}
+<section aria-label="Publications" class="prose prose-slate dark:prose-invert w-full max-w-4xl mx-2 mt-6">
+  <h1>{{ .Title }}</h1>
+  {{ with where site.Data.publications "published" "eq" nil }}
+    <h2 id="upcoming-publications">Upcoming publications</h2>
+    {{ range . }}{{ partial "publications/entry.html" . }}{{ end }}
+  {{ end }}
+  {{ $year := "" }}
+  {{ range sort (where site.Data.publications "published" "ne" nil) "published" "desc" }}
+    {{ $nextYear := substr .published 0 4 }}
+    {{ if ne $year $nextYear }}
+      <h2>{{ $nextYear }}</h2>
+      {{ $year = $nextYear }}
+    {{ end }}
+    {{ partial "publications/entry.html" . }}
+  {{ end }}
+</section>
+{{ end }}

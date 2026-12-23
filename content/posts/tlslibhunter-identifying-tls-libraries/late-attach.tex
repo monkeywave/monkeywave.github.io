@@ -1,0 +1,23 @@
+\documentclass[tikz,border=0pt]{standalone}
+\input{figure-style}
+\begin{document}
+\begin{tikzpicture}
+  \foreach \y/\l in {0/{:search},.95/connection,1.9/late attach,2.85/profile way} {
+    \fill[black!6,rounded corners=1.2pt] (0,\y) rectangle (16,\y+.8);
+    \node[anchor=west] at (.1,\y+.4) {\l};
+  }
+  \slidebox{green}{proc}{2.9}{.1}{13}{.6}{}
+  \node[anchor=west] at (3.5,.4) {Google app process with Cronet};
+  \slidebox{yellow}{hs}{3.6}{1.05}{2.2}{.6}{handshake}
+  \slidebox{blue}{conn}{6.1}{1.05}{9.8}{.6}{}
+  \foreach \n in {1,...,9} \slidebox{white box}{r\n}{6.3+1.06*(\n-1)}{1.15}{.8}{.4}{r\n};
+  \slidebox{red}{miss}{3.6}{2}{5}{.6}{keys missed}
+  \slidebox{purple}{late}{10.4}{2}{5.5}{.6}{hooks active: too late}
+  \slidebox{purple}{early}{2.9}{2.95}{13}{.6}{hooks active before the handshake: keys captured}
+  \draw[dashed,draw=accent,line width=.8pt] (10.4,-.1) -- (10.4,1.9);
+  \node[anchor=south,inner sep=1pt] at (10.4,-.14) {friTap attaches};
+  \badge{5.8}{1.05}{K}
+  \draw[flow] (2.9,3.95) -- (16,3.95); \node[anchor=north east,inner sep=2pt] at (16,4) {time};
+  \node[anchor=north west,inner sep=2pt] at (2.9,4) {\sub{K = keys derived~~~r1...r9 = requests}};
+\end{tikzpicture}
+\end{document}

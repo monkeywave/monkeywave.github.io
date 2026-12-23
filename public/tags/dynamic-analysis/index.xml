@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8" standalone="yes"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
+  <channel>
+    <title>Dynamic Analysis on Just a monkey working with bits and bytes</title>
+    <link>http://localhost:1315/tags/dynamic-analysis/</link>
+    <description>Recent content in Dynamic Analysis on Just a monkey working with bits and bytes</description>
+    <generator>Hugo</generator>
+    <language>en</language>
+    <managingEditor>user@example.com (Hugo Author)</managingEditor>
+    <webMaster>user@example.com (Hugo Author)</webMaster>
+    <copyright>Daniel Baier</copyright>
+    <lastBuildDate>Sat, 28 Feb 2026 10:00:00 +0100</lastBuildDate>
+    <atom:link href="http://localhost:1315/tags/dynamic-analysis/index.xml" rel="self" type="application/rss+xml" />
+    <item>
+      <title>From Paper to Tool: Identifying TLS Libraries in Running Processes with tlsLibHunter</title>
+      <link>http://localhost:1315/posts/tlslibhunter-identifying-tls-libraries/</link>
+      <pubDate>Sat, 28 Feb 2026 10:00:00 +0100</pubDate><author>user@example.com (Hugo Author)</author>
+      <guid>http://localhost:1315/posts/tlslibhunter-identifying-tls-libraries/</guid>
+      <description>&lt;h2 id=&#34;introduction&#34;&gt;Introduction&lt;/h2&gt;&#xA;&lt;p&gt;Picture this: you&amp;rsquo;re investigating a banking application on Android that&amp;rsquo;s been flagged as suspicious. You&amp;rsquo;ve captured its network traffic &amp;ndash; pure gibberish, all TLS-encrypted. You fire up &lt;a href=&#34;https://github.com/fkie-cad/friTap/&#34; target=&#34;_blank&#34; rel=&#34;noopener&#34;&gt;friTap&lt;/a&gt;&#xA; to extract the session keys, but friTap needs to know &lt;em&gt;which TLS library to hook&lt;/em&gt;. You check the loaded modules and find five &lt;code&gt;.so&lt;/code&gt; files. Which ones contain TLS code? The app doesn&amp;rsquo;t use the system&amp;rsquo;s &lt;code&gt;libssl.so&lt;/code&gt; &amp;ndash; it bundles something custom. The binary is stripped, so there are no symbol names to search for. You&amp;rsquo;re stuck at step zero.&lt;/p&gt;</description>
+    </item>
+  </channel>
+</rss>

@@ -19,3 +19,8 @@ I'm a mobile security researcher passionate about automating and optimizing reve
 👯 I’m always open to collaborating on cool new ideas related to mobile app analysis!  
 
 If you’d like to support my work, help me develop more tools, and contribute to a more transparent security landscape, feel free to [**buy me a coffee**](https://buymeacoffee.com/monkeywave) — every bit fuels the mission! ☕✨
+
+## Publications
+
+See [my publications]({{< relref "/publications" >}}) or [my ORCID record](https://orcid.org/0000-0001-8920-0014).
+In [our Pakunoda paper (PDF)](/publications/dfc_eu_2027_pakunoda.pdf), Axel Mahr and I evaluate how accurately Pakunoda reconstructs Linux kernel profiles from memory dumps.

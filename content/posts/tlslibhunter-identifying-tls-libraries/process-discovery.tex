@@ -1,0 +1,17 @@
+\documentclass[tikz,border=0pt]{standalone}
+\input{figure-style}
+\begin{document}
+\begin{tikzpicture}
+  \groupbox{blue}{learn}{0}{0}{16}{2.15}{tlsLibHunter discover}
+  \foreach \n/\t/\a/\b in {1/processes/ps/{\strut},2/sockets/{/proc/net}/{/proc/<pid>/fd},3/bindings/{dumpsys}/{activity oom},4/app on screen/{dumpsys activity}/{activities},5/libraries/{/proc/<pid>}/{/maps}} {
+    \slidebox{white box}{s\n}{.2+3.15*(\n-1)}{.65}{3}{1.3}{\t\\\sub{\a}\\\sub{\b}}
+    \badge{.2+3.15*(\n-1)}{.65}{\n}
+  }
+  \slidebox{white box}{target}{0}{3}{4.4}{1.3}{Gemini\\\sub{target}\\\sub{no socket seen}}
+  \slidebox{white box}{deleg}{4.7}{3}{5}{1.3}{Google app :search\\\sub{delegate}\\\sub{UDP port 443, on screen}}
+  \slidebox{orange}{prof}{11.2}{3}{4.8}{1.3}{gemini.json\\\sub{packages to gate}\\\sub{roles, evidence, gaps}}
+  \draw[flow] (2.2,2.15) -- (target.north);
+  \draw[flow] (7.2,2.15) -- node[right] {role from evidence} (deleg.north);
+  \draw[hot] (deleg) -- (prof);
+\end{tikzpicture}
+\end{document}

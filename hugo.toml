@@ -31,6 +31,12 @@ theme = "tailwind"
     weight = 10
 
   [[menu.main]]
+    identifier = "publications"
+    name = "Publications"
+    pageRef = "/publications"
+    weight = 15
+
+  [[menu.main]]
     identifier = "about"
     name = "About"
     pageRef = "/about"

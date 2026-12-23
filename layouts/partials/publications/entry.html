@@ -1,0 +1,22 @@
+<article>
+  <h3>
+    {{- if .doi -}}
+      <a href="https://doi.org/{{ .doi }}">{{ .title }}</a>
+    {{- else if .manuscript -}}
+      {{- with (site.GetPage "/publications").Resources.Get .manuscript -}}
+        <a href="{{ .RelPermalink }}">{{ $.title }} (PDF)</a>
+      {{- else -}}
+        {{ $.title }}
+      {{- end -}}
+    {{- else -}}
+      {{ .title }}
+    {{- end -}}
+  </h3>
+  <p>{{ partial "publications/byline.html" (dict "authors" .authors "profiles" .manuscript) }}<br>
+    <em>{{ .venue }}</em></p>
+  {{ if and .doi .manuscript }}
+    {{ with (site.GetPage "/publications").Resources.Get .manuscript }}
+      <a href="{{ .RelPermalink }}">Read the accepted manuscript (PDF)</a>
+    {{ end }}
+  {{ end }}
+</article>

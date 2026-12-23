@@ -1,0 +1,25 @@
+\documentclass[tikz,border=0pt]{standalone}
+\input{figure-style}
+\begin{document}
+\begin{tikzpicture}
+  \groupbox{green}{app}{0}{0}{4.6}{1.85}{Gemini (app that you see)}
+  \slidebox{white box}{ui}{.2}{.55}{4.2}{1.1}{...android.apps.bard\\\sub{user interface}}
+  \slidebox{white box}{fritap}{0}{2.9}{4.6}{.95}{friTap\\\sub{attached to Gemini}}
+  \draw[flow] (fritap) -- (app);
+  \slidebox{red}{none}{2.55}{2.12}{2.05}{.5}{no socket}
+  \groupbox{slate}{gsa}{6.2}{0}{5.6}{3.85}{Google app (delegate)}
+  \draw[hot] (app.east) -- node[above] {hand-off} (app.east-|gsa.west);
+  \slidebox{blue}{search}{6.4}{.65}{5.2}{1.1}{...quicksearchbox:search\\\sub{derives its own keys}}
+  \slidebox{blue}{gapp}{6.4}{2.1}{5.2}{1.1}{...quicksearchbox:googleapp\\\sub{derives its own keys}}
+  \slidebox{orange}{srv}{13.7}{.65}{2.3}{2.55}{Google\\\sub{servers}\\\sub{port 443}}
+  \draw[flow] (search.east) -- node[above,pos=.56] {UDP} (search.east-|srv.west);
+  \draw[flow] (gapp.east) -- node[above,pos=.56] {TCP} (gapp.east-|srv.west);
+  \draw[flow,dashed] (9,3.85) -- node[right] {requests from any app} (9,4.6);
+  \slidebox{grey}{sh}{0}{4.6}{16}{.9}{}
+  \node[anchor=west] at (.1,5.05) {shared:};
+  \slidebox{white box}{}{1.75}{4.77}{3.95}{.56}{Google Play services}
+  \slidebox{white box}{}{5.95}{4.77}{3.45}{.56}{DownloadProvider}
+  \slidebox{white box}{}{9.65}{4.77}{2.2}{.56}{Chrome}
+  \slidebox{white box}{}{12.1}{4.77}{3.7}{.56}{netd / DnsResolver}
+\end{tikzpicture}
+\end{document}

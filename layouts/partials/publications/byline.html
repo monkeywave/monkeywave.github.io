@@ -1,0 +1,13 @@
+{{- range $index, $author := .authors -}}
+  {{- if $index }}, {{ end -}}
+  {{- if eq $author "Daniel Baier" -}}
+    <strong>{{ $author }}</strong>
+  {{- else -}}
+    {{ $author }}
+  {{- end -}}
+  {{- if $.profiles -}}
+    {{- with index site.Data.author_orcids $author }}
+      (<a href="https://orcid.org/{{ . }}" aria-label="ORCID iD for {{ $author }}" title="{{ . }} (unauthenticated)"><img src="{{ "orcid-id.png" | relURL }}" width="16" height="16" alt="" style="display:inline; margin:0; vertical-align:middle"> ORCID iD</a>)
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
